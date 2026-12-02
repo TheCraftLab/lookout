@@ -510,4 +510,6 @@ export const EN: Record<string, string> = {
   "Dans ton menu, Administration : créer les comptes des autres auteurs, gérer les sauvegardes et leur copie ailleurs, régler l'envoi d'e-mails.": "In your menu, Administration: create accounts for other writers, manage backups and their copy elsewhere, set up email sending.",
   "C'est parti": "You are all set",
   "Raccourcis : Ctrl+S version, Ctrl+F chercher, Ctrl+M note, Ctrl+K idée, Échap outils. Tu peux revoir ce tour depuis ton menu (en haut à droite), « Revoir le tutoriel ».": "Shortcuts: Ctrl+S version, Ctrl+F search, Ctrl+M note, Ctrl+K idea, Esc tools. You can replay this tour from your menu (top right), “Replay the guided tour”.",
+  "Chapitres et projets": "Chapters and projects",
+  "Outils": "Tools",
 }

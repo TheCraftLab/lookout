@@ -19,12 +19,19 @@ export function useZen() {
       // defaultPrevented : un autre élément (le mode relecture) a déjà utilisé Échap
       if (e.key === 'Escape' && !e.defaultPrevented) setZen((z) => !z)
     }
+    // Sur un téléphone ou une tablette, pas de souris : toucher l'écran
+    // en dehors du texte fait revenir les outils.
+    const onTouch = (e: TouchEvent) => {
+      if (!(e.target as HTMLElement).closest?.('.input')) setZen(false)
+    }
     window.addEventListener('mousemove', onMove)
     window.addEventListener('keydown', onKey)
+    window.addEventListener('touchstart', onTouch, { passive: true })
     // On enlève les écouteurs quand le composant disparaît.
     return () => {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('touchstart', onTouch)
     }
   }, [])
 

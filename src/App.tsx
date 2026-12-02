@@ -58,6 +58,9 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   const sync = useSync({ lib: api.lib, replace: api.replaceLibrary, revision: boot.revision, serverJson: boot.serverJson, onLoggedOut })
   const [acctPage, setAcctPage] = useState<AccountView>('compte')
   const [menuOpen, setMenuOpen] = useState(false)
+  // Petit écran : la colonne de gauche et les outils s'ouvrent à la demande.
+  const [sideOpen, setSideOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
   const [logoutWarn, setLogoutWarn] = useState(false)
   // Le tutoriel s'ouvre tout seul la première fois, sur chaque compte.
   const [tourOpen, setTourOpen] = useState(!user.tourDone)
@@ -302,12 +305,28 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   const soundLabel = settings.sound === 'youtube' ? 'YouTube' : soundName
 
   return (
-    <div className={`app${zen ? ' zen' : ''}`}>
-      <Sidebar api={api} view={view} univType={univType} onOpenUniverse={openUniverse} onWrite={() => setView('write')} />
+    <div className={`app${zen ? ' zen' : ''}${sideOpen ? ' sideOpen' : ''}`}>
+      <Sidebar
+        api={api}
+        view={view}
+        univType={univType}
+        onOpenUniverse={(ty) => { openUniverse(ty); setSideOpen(false) }}
+        onWrite={() => { setView('write'); setSideOpen(false) }}
+      />
+      {sideOpen && <div className="sideShade" onClick={() => setSideOpen(false)} />}
       <main className="main">
         <header className="top">
+          <button className="mobileOnly burger" aria-label={t('Chapitres et projets')} aria-expanded={sideOpen} onClick={() => setSideOpen((o) => !o)}>☰</button>
           <span data-tour="save"><SaveLabel status={sync.status} at={sync.syncedAt} pending={api.saveState === 'pending'} /></span>
-          <nav className="tools">
+          <button className="mobileOnly toolsToggle" aria-expanded={toolsOpen} onClick={() => setToolsOpen((o) => !o)}>{t('Outils')} ▾</button>
+          <nav
+            className={`tools${toolsOpen ? ' open' : ''}`}
+            // Petit écran : un choix dans le menu des outils le referme.
+            onClick={(e) => {
+              const b = (e.target as HTMLElement).closest('button')
+              if (b && !b.classList.contains('me')) setToolsOpen(false)
+            }}
+          >
             <button aria-pressed={view === 'write'} onClick={() => setView('write')}>{t('Écrire')}</button>
             <button aria-pressed={view === 'plan'} onClick={() => setView('plan')} data-tour="plan">{t('Plan')}</button>
             <button aria-pressed={view === 'univers'} onClick={() => setView('univers')}>{t('Univers')}</button>

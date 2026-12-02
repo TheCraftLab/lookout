@@ -158,6 +158,27 @@ test('mot de passe oublié sans e-mail réglé : la commande de secours est indi
   await expect(page.locator('#l-login')).toBeVisible()
 })
 
+test('sur téléphone : tiroir des chapitres et menu des outils', async ({ browser }) => {
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  const page = await phone.newPage()
+  await login(page)
+  await expect(page.locator('.side')).not.toBeInViewport()
+  await page.tap('.burger')
+  await expect(page.locator('.side')).toBeInViewport()
+  await page.screenshot({ path: 'test-results/mobile-tiroir.png' })
+  await page.tap('.side .chap >> nth=0')
+  await expect(page.locator('.side')).not.toBeInViewport()
+  await page.tap('.toolsToggle')
+  await expect(page.locator('.tools.open')).toBeVisible()
+  await page.screenshot({ path: 'test-results/mobile-outils.png' })
+  await page.tap('.tools.open >> text=Réglages')
+  await expect(page.locator('.tools.open')).toHaveCount(0)
+  await expect(page.locator('.panel')).toBeInViewport()
+  // L'appli est installable : le manifeste est servi
+  const manifest = await (await page.request.get('/manifest.webmanifest')).json()
+  expect(manifest.icons.length).toBeGreaterThan(1)
+})
+
 test("l'interface passe en anglais", async ({ page }) => {
   await page.goto('/')
   await page.fill('#l-login', 'camille')

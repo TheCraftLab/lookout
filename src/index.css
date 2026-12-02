@@ -282,7 +282,6 @@ input[type=range] { accent-color: var(--blue); width: 160px; }
   .uniList { max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--line); }
   .entryTop { grid-template-columns: minmax(0, 1fr); }
   .body.withDrawer { grid-template-columns: minmax(0, 1fr); }
-  .body.withDrawer .drawer { display: none; }
 }
 
 /* ===== Plan, objectif, chronologie, recherche ===== */
@@ -462,7 +461,6 @@ a.chip.primary { color: var(--on-accent); }
 
 /* Petit écran : la colonne de gauche passe sous forme masquée */
 @media (max-width: 760px) {
-  .side { display: none; }
   .mirror, .input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -509,3 +507,46 @@ a.chip.primary { color: var(--on-accent); }
 .tourCard h2 { font: 600 17px var(--sans); margin: 4px 0 8px; }
 .tourCard p { margin: 0 0 12px; line-height: 1.5; }
 .tourCard .small { margin: 0; }
+
+/* ===== Téléphone et tablette ===== */
+.mobileOnly { display: none; }
+.sideShade { display: none; }
+@media (max-width: 900px) {
+  /* Les panneaux de droite (fiches, recherche, notes, relecture) passent par-dessus le texte */
+  .body.withDrawer .drawer { display: block; position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100%); z-index: 22; box-shadow: -10px 0 30px var(--shadow); }
+}
+@media (max-width: 760px) {
+  .mobileOnly { display: inline-flex; align-items: center; justify-content: center; }
+  .top { position: relative; flex-wrap: nowrap; padding: 6px 10px; }
+  .top .saved { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .burger, .toolsToggle { min-height: 40px; min-width: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font-size: 15px; cursor: pointer; flex: none; }
+  .burger { font-size: 18px; }
+  /* Les outils : un menu déroulant sous la barre */
+  .tools { display: none; }
+  .tools.open { display: flex; flex-direction: column; align-items: stretch; position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100vh - 60px); overflow: auto; background: var(--paper); border-bottom: 1px solid var(--line); box-shadow: 0 12px 30px var(--shadow); padding: 6px 10px 10px; z-index: 21; }
+  .tools.open button { min-height: 44px; text-align: left; font-size: 15px; }
+  .tools.open .sep { height: 1px; width: auto; margin: 4px 0; background: var(--line); }
+  .tools .userMenu { display: block; }
+  .tools .menu { position: static; width: auto; box-shadow: none; margin-top: 4px; }
+  /* La colonne de gauche : un tiroir qui glisse depuis la gauche */
+  .side { display: block; position: fixed; top: 0; left: 0; bottom: 0; width: min(320px, 86vw); z-index: 24; transform: translateX(-100%); transition: transform .25s; box-shadow: 10px 0 30px var(--shadow); }
+  .sideOpen .side { transform: none; }
+  .zen .side { opacity: 1; width: min(320px, 86vw); padding: 18px 12px; border-right: 1px solid var(--line); }
+  .sideShade { display: block; position: fixed; inset: 0; background: rgba(10, 12, 18, .35); z-index: 23; }
+  .app { grid-template-columns: minmax(0, 1fr); }
+  /* Les panneaux (réglages, versions...) prennent la largeur de l'écran */
+  .panel { position: fixed; top: 56px; left: 8px; right: 8px; width: auto; max-height: calc(100vh - 70px); overflow: auto; }
+  .body.withDrawer .drawer { width: 100%; }
+  .scroller { padding: 0 18px; }
+  .sheet { padding-top: 24px; }
+  .bot { padding: 6px 10px; font-size: 12px; }
+  .goal i { width: 60px; }
+}
+/* Écran tactile : des cibles plus grandes pour le doigt */
+@media (pointer: coarse) {
+  .chap { padding: 12px 8px; }
+  .closeX { width: 40px; height: 40px; opacity: 1; }
+  .chip, .chapActions button, .tabs button, .seg button { min-height: 40px; }
+  .mentions button { padding: 10px 8px; }
+  .hint { display: none; }
+}
