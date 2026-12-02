@@ -6,6 +6,8 @@ Lookout fades everything except the sentence you are writing. Around it, you kee
 
 [Lire en français](README.fr.md)
 
+![Writing with focus on the current paragraph](docs/images/editor-en.png)
+
 ## Features
 
 **Writing**
@@ -30,6 +32,14 @@ Lookout fades everything except the sentence you are writing. Around it, you kee
 - One SQLite file, nightly backups (30 kept), restore from the app, export and import an account
 - Works offline for a while: changes are kept in the browser and sent when the server is back
 - English and French interface
+
+## Screenshots
+
+| | |
+|---|---|
+| ![A character card in the story world](docs/images/universe-en.png) | ![Dark theme](docs/images/dark-en.png) |
+
+<img src="docs/images/phone-en.png" alt="On a phone" width="260">
 
 ## Install
 

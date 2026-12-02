@@ -6,6 +6,8 @@ Lookout efface tout sauf la phrase que tu écris. Autour, tu gardes tout ton uni
 
 [Read in English](README.md)
 
+![Écrire avec le focus sur le paragraphe en cours](docs/images/editor-fr.png)
+
 ## Ce que fait Lookout
 
 **Écrire**
@@ -30,6 +32,14 @@ Lookout efface tout sauf la phrase que tu écris. Autour, tu gardes tout ton uni
 - Un seul fichier SQLite, sauvegarde chaque nuit (30 gardées), restauration depuis l'appli, export et import d'un compte
 - Marche hors ligne un moment : les modifications restent dans le navigateur et partent au retour du serveur
 - Interface en français et en anglais
+
+## Captures d'écran
+
+| | |
+|---|---|
+| ![Une fiche personnage dans l'univers](docs/images/universe-fr.png) | ![Thème sombre](docs/images/dark-fr.png) |
+
+<img src="docs/images/phone-fr.png" alt="Sur téléphone" width="260">
 
 ## Installer
 
