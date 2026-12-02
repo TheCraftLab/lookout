@@ -1,11 +1,14 @@
 // La page Univers, en plein écran : la liste des fiches à gauche,
 // la fiche choisie à droite, modifiable directement.
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { LibraryApi } from '../hooks/useLibrary'
 import type { Entry, EntryType } from '../types'
 import { FIELDS, countNames, entrySubtitle, initials, makeNameFinder, resizeImage, typeInfo, types } from '../lib/universe'
 import { locale, t } from '../lib/i18n'
+import { applyRename, countRename, renamePairs, type RenamePair } from '../lib/rename'
+import { addVersion } from '../lib/versions'
+import { countWords } from '../lib/text'
 
 type Props = {
   api: LibraryApi
@@ -136,6 +139,45 @@ function EntryEditor({ api, entry, onSelect, onOpenChapter }: { api: LibraryApi;
   const set = (patch: Partial<Entry>) => api.updateEntry(entry.id, patch)
   const stop = (e: React.KeyboardEvent) => e.stopPropagation() // Échap ne doit pas basculer le mode zen
 
+  // ---- Renommer partout ----
+  // On retient le nom au moment où tu cliques dans le champ. Quand tu en
+  // sors, si l'ancien nom est dans tes chapitres, on propose de le remplacer.
+  const nameBefore = useRef(entry.name)
+  const [rename, setRename] = useState<{ pairs: RenamePair[]; from: string; to: string; count: number; chapters: number } | null>(null)
+  const [keepAlias, setKeepAlias] = useState(false)
+  const [renameDone, setRenameDone] = useState('')
+  // Tous les chapitres des projets qui utilisent cet univers
+  const universeChapters = () =>
+    api.lib.projects.filter((p) => p.universeId === universe.id).flatMap((p) => p.chapters.map((c) => ({ projectId: p.id, chapter: c })))
+  const onNameDone = () => {
+    const from = nameBefore.current
+    const pairs = renamePairs(from, entry.name, entry.type)
+    nameBefore.current = entry.name
+    if (!pairs.length) return
+    const counts = universeChapters().map((x) => countRename(x.chapter.content, pairs))
+    const count = counts.reduce((s, n) => s + n, 0)
+    if (count > 0) {
+      setRename({ pairs, from, to: entry.name.trim(), count, chapters: counts.filter((n) => n > 0).length })
+      setKeepAlias(false)
+      setRenameDone('')
+    }
+  }
+  const applyRenameEverywhere = async () => {
+    if (!rename) return
+    const changed: { projectId: string; chapterId: string; content: string }[] = []
+    for (const { projectId, chapter } of universeChapters()) {
+      const next = applyRename(chapter.content, rename.pairs)
+      if (next === chapter.content) continue
+      // Une version avant le changement : on peut revenir en arrière (menu Versions).
+      await addVersion({ chapterId: chapter.id, content: chapter.content, words: countWords(chapter.content), source: 'avant renommage' })
+      changed.push({ projectId, chapterId: chapter.id, content: next })
+    }
+    const aliases = keepAlias && !entry.aliases.includes(rename.from) ? [...entry.aliases, rename.from] : entry.aliases
+    api.applyReplacements(changed, [{ entryId: entry.id, patch: { aliases } }])
+    setRenameDone(t('{count} remplacement{s} dans {n} chapitre{ns}. Une version de chaque chapitre est gardée (menu Versions).', { count: rename.count, s: rename.count > 1 ? 's' : '', n: changed.length, ns: changed.length > 1 ? 's' : '' }))
+    setRename(null)
+  }
+
   // Où apparaît cette fiche, dans tous les projets de l'univers ?
   const appearances = useMemo(() => {
     const find = makeNameFinder([entry])
@@ -173,10 +215,43 @@ function EntryEditor({ api, entry, onSelect, onOpenChapter }: { api: LibraryApi;
         </div>
         <div className="entryNames">
           <span className="tag">{typeInfo(entry.type).one}</span>
-          <input className="bigName" value={entry.name} onChange={(e) => set({ name: e.target.value })} onKeyDown={stop} aria-label={t('Nom')} />
+          <input
+            className="bigName"
+            value={entry.name}
+            onFocus={() => { nameBefore.current = entry.name }}
+            onChange={(e) => set({ name: e.target.value })}
+            onBlur={onNameDone}
+            onKeyDown={(e) => {
+              stop(e)
+              if (e.key === 'Enter') e.currentTarget.blur()
+            }}
+            aria-label={t('Nom')}
+          />
+          {rename && (
+            <div className="renameBox" role="alert">
+              <p>
+                {t('« {from} » apparaît {count} fois dans {n} chapitre{ns}. Remplacer par « {to} » ?', {
+                  from: rename.from, to: rename.to, count: rename.count, n: rename.chapters, ns: rename.chapters > 1 ? 's' : '',
+                })}
+              </p>
+              {rename.pairs.length > 1 && (
+                <p className="small">{t('Le prénom seul aussi : « {from} » devient « {to} ».', { from: rename.pairs[1].from, to: rename.pairs[1].to })}</p>
+              )}
+              <label className="small check">
+                <input type="checkbox" checked={keepAlias} onChange={(e) => setKeepAlias(e.target.checked)} />
+                {t('Garder « {from} » comme autre nom reconnu', { from: rename.from })}
+              </label>
+              <div className="renameBtns">
+                <button className="chip primary" onClick={() => void applyRenameEverywhere()}>{t('Remplacer partout')}</button>
+                <button className="chip" onClick={() => setRename(null)}>{t('Garder l\'ancien texte')}</button>
+              </div>
+            </div>
+          )}
+          {renameDone && <p className="small ok">{renameDone}</p>}
           <label className="lbl">
             {t('Autres noms reconnus dans le texte (séparés par des virgules)')}
             <input
+              key={entry.aliases.join(', ')}
               defaultValue={entry.aliases.join(', ')}
               placeholder={entry.type === 'personnage' ? t('Rourke, le guetteur') : t('Phare, la tour')}
               onBlur={(e) => set({ aliases: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })}

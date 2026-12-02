@@ -414,4 +414,11 @@ export const EN: Record<string, string> = {
   "Pour confirmer, tape le nom du projet : {name}": "To confirm, type the project name: {name}",
   "Copie de sécurité…": "Safety copy…",
   "Supprimer pour de bon": "Delete for good",
+  "{count} remplacement{s} dans {n} chapitre{ns}. Une version de chaque chapitre est gardée (menu Versions).": "{count} replacement{s} in {n} chapter{ns}. A version of each chapter is kept (Versions menu).",
+  "« {from} » apparaît {count} fois dans {n} chapitre{ns}. Remplacer par « {to} » ?": "“{from}” appears {count} times in {n} chapter{ns}. Replace with “{to}”?",
+  "Le prénom seul aussi : « {from} » devient « {to} ».": "The first name alone too: “{from}” becomes “{to}”.",
+  "Garder « {from} » comme autre nom reconnu": "Keep “{from}” as another recognised name",
+  "Remplacer partout": "Replace everywhere",
+  "Garder l'ancien texte": "Keep the old text",
+  "avant renommage": "before rename",
 }

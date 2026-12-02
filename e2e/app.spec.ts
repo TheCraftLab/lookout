@@ -100,6 +100,21 @@ test('@ : créer une fiche qui n\'existe pas encore', async ({ page }) => {
   await page.keyboard.press('Escape')
 })
 
+test('renommer une fiche la renomme dans tout le texte', async ({ page }) => {
+  await login(page)
+  await showTools(page)
+  await page.click('.side >> text=Personnages')
+  await page.click('.card >> text=Mira')
+  const name = page.locator('.bigName')
+  await name.fill('Mirabelle')
+  await name.press('Enter')
+  await expect(page.locator('.renameBox')).toContainText('« Mira » apparaît 1 fois dans 1 chapitre')
+  await page.click('text=Remplacer partout')
+  await expect(page.locator('.small.ok')).toContainText('1 remplacement')
+  await page.click('.tools >> text=Écrire')
+  await expect(page.locator('textarea')).toHaveValue(/Puis Mirabelle/)
+})
+
 test("l'interface passe en anglais", async ({ page }) => {
   await page.goto('/')
   await page.fill('#l-login', 'camille')
