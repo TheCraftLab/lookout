@@ -1,7 +1,8 @@
-// Historique des versions, rangé dans IndexedDB.
-// IndexedDB est une petite base de données du navigateur. Elle accepte
-// beaucoup plus de données que localStorage : parfait pour des copies
-// complètes de chapitres.
+// Historique des versions des chapitres.
+// Elles sont gardées sur le serveur. IndexedDB (une petite base de données
+// du navigateur) sert seulement de réserve quand le serveur ne répond pas.
+
+import { api } from './api'
 
 export type Version = {
   id?: number
@@ -44,30 +45,75 @@ export function done<T>(req: IDBRequest<T>): Promise<T> {
   })
 }
 
-export async function listVersions(chapterId: string): Promise<Version[]> {
+// ---------- Sur le serveur, avec une réserve locale ----------
+// Les versions vont sur le serveur : tu les retrouves sur tous tes appareils.
+// Si le serveur ne répond pas, la version attend dans le navigateur
+// (IndexedDB) et part au prochain envoi réussi.
+
+async function localVersions(chapterId?: string): Promise<Version[]> {
   try {
     const db = await openDb()
-    const all = await done(db.transaction(STORE).objectStore(STORE).index('byChapter').getAll(chapterId))
-    return (all as Version[]).sort((a, b) => b.createdAt - a.createdAt) // la plus récente en haut
+    const store = db.transaction(STORE).objectStore(STORE)
+    const all = (await done(chapterId ? store.index('byChapter').getAll(chapterId) : store.getAll())) as Version[]
+    return all
   } catch {
     return [] // IndexedDB indisponible (navigation privée, par exemple)
   }
 }
 
-export async function addVersion(v: Omit<Version, 'id' | 'createdAt'>): Promise<void> {
+async function deleteLocal(id: number) {
+  const db = await openDb()
+  await done(db.transaction(STORE, 'readwrite').objectStore(STORE).delete(id))
+}
+
+export async function listVersions(chapterId: string): Promise<Version[]> {
+  const local = await localVersions(chapterId)
+  let remote: Version[] = []
   try {
-    const existing = await listVersions(v.chapterId)
-    if (existing[0]?.content === v.content) return // rien n'a changé depuis la dernière
-    const db = await openDb()
-    const store = db.transaction(STORE, 'readwrite').objectStore(STORE)
-    await done(store.add({ ...v, createdAt: Date.now() }))
-    // Ménage : on garde les 30 plus récentes
-    const tooOld = existing.slice(MAX_PER_CHAPTER - 1)
-    if (tooOld.length) {
-      const s = db.transaction(STORE, 'readwrite').objectStore(STORE)
-      for (const old of tooOld) if (old.id !== undefined) s.delete(old.id)
+    remote = (await api<{ versions: Version[] }>(`/api/versions?chapter=${encodeURIComponent(chapterId)}`)).versions
+  } catch {
+    /* hors ligne : on montre au moins les versions gardées ici */
+  }
+  // Les versions locales ont un identifiant négatif dans la liste, pour ne
+  // jamais se confondre avec celles du serveur.
+  const pending = local.map((v) => ({ ...v, id: -(v.id ?? 0) }))
+  return [...remote, ...pending].sort((a, b) => b.createdAt - a.createdAt).slice(0, MAX_PER_CHAPTER)
+}
+
+async function send(v: Omit<Version, 'id'>) {
+  await api('/api/versions', 'POST', v)
+}
+
+export async function addVersion(v: Omit<Version, 'id' | 'createdAt'>): Promise<void> {
+  const version = { ...v, createdAt: Date.now() }
+  try {
+    await send(version)
+    void flushLocalVersions() // le serveur répond : on envoie ce qui attendait
+  } catch {
+    try {
+      const db = await openDb()
+      await done(db.transaction(STORE, 'readwrite').objectStore(STORE).add(version))
+    } catch {
+      // Pas grave : le texte lui-même est enregistré par ailleurs.
+    }
+  }
+}
+
+// Envoie au serveur les versions restées dans ce navigateur
+// (hors ligne, ou créées avant la 1.1), puis les efface d'ici.
+let flushing = false
+export async function flushLocalVersions(): Promise<void> {
+  if (flushing) return
+  flushing = true
+  try {
+    for (const v of (await localVersions()).sort((a, b) => a.createdAt - b.createdAt)) {
+      const { id, ...rest } = v
+      await send(rest)
+      if (id !== undefined) await deleteLocal(id)
     }
   } catch {
-    // Pas grave : la sauvegarde principale reste dans localStorage.
+    /* on réessaiera plus tard */
+  } finally {
+    flushing = false
   }
 }

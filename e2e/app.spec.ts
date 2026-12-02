@@ -126,6 +126,21 @@ test('thème sombre', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })
 
+test('les versions sont gardées sur le serveur', async ({ page, browser }) => {
+  await login(page)
+  await page.locator('textarea').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Version du PC.')
+  await page.keyboard.press('Control+s')
+  await expect(page.locator('.toast')).toContainText('version créée')
+  // Sur un autre appareil, la version est là
+  const other = await (await browser.newContext()).newPage()
+  await login(other)
+  await showTools(other)
+  await other.click('.tools >> text=Versions')
+  await expect(other.locator('.versions')).toContainText('Ctrl+S')
+})
+
 test("l'interface passe en anglais", async ({ page }) => {
   await page.goto('/')
   await page.fill('#l-login', 'camille')

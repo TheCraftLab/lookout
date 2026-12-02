@@ -15,6 +15,7 @@ import {
   hashPassword, isBlocked, recordFailure, requireAdmin, requireUser, tempPassword,
 } from './auth.js'
 import { EXPORT_FORMAT, countLibraryWords, extractLibrary, mergeImport, readLibrary, writeLibrary } from './library.js'
+import * as media from './media.js'
 import { backupPath, listBackups, makeBackup, restoreFrom, restoreFromUpload, saveAccountCopy, scheduleBackups } from './backups.js'
 
 // ---------- Réglages (variables d'environnement) ----------
@@ -180,8 +181,14 @@ app.post('/api/me/password', requireUser, async (req, res) => {
 })
 
 // Export : un fichier .lookout (JSON compressé) avec toute la bibliothèque.
+// L'export contient aussi l'historique des versions et les fichiers audio.
 const exportFile = (u: { id: number; name: string }) =>
-  gzipSync(JSON.stringify({ format: EXPORT_FORMAT, version: 1, exportedAt: nowIso(), app: VERSION, name: u.name, library: readLibrary(u.id).library }))
+  gzipSync(
+    JSON.stringify({
+      format: EXPORT_FORMAT, version: 1, exportedAt: nowIso(), app: VERSION, name: u.name,
+      library: readLibrary(u.id).library, versions: media.allVersions(u.id), sounds: media.allSounds(u.id),
+    }),
+  )
 
 app.get('/api/me/export', requireUser, (req, res) => {
   const u = req.user!
@@ -198,7 +205,7 @@ app.post('/api/me/safety-copy', requireUser, (req, res) => {
 })
 
 // Import : ajoute les projets du fichier, sans rien effacer.
-app.post('/api/me/import', requireUser, express.raw({ type: () => true, limit: '100mb' }), (req, res) => {
+app.post('/api/me/import', requireUser, express.raw({ type: () => true, limit: '500mb' }), (req, res) => {
   const u = req.user!
   const bytes = req.body as Buffer
   let data: unknown
@@ -213,6 +220,7 @@ app.post('/api/me/import', requireUser, express.raw({ type: () => true, limit: '
   const current = readLibrary(u.id)
   const { library, added } = mergeImport(current.library, incoming)
   const saved = writeLibrary(u.id, current.revision + 1, library)
+  importMedia(u.id, data)
   res.json({ added, revision: saved.revision, savedAt: saved.savedAt, library: saved.library })
 })
 
@@ -235,6 +243,72 @@ app.put('/api/library', requireUser, (req, res) => {
   const saved = writeLibrary(req.user!.id, current.revision + 1, library)
   res.json({ revision: saved.revision, savedAt: saved.savedAt })
 })
+
+// ---------- Historique des versions ----------
+
+const str = (x: unknown, max = 200) => (typeof x === 'string' ? x.slice(0, max) : '')
+
+app.get('/api/versions', requireUser, (req, res) => {
+  const chapter = str(req.query.chapter)
+  if (!chapter) return bad(res, 'bad_request')
+  res.json({ versions: media.listVersions(req.user!.id, chapter) })
+})
+
+app.post('/api/versions', requireUser, (req, res) => {
+  const { chapterId, content, words, source, createdAt } = req.body ?? {}
+  if (!str(chapterId) || typeof content !== 'string') return bad(res, 'bad_request')
+  const added = media.addVersion(req.user!.id, {
+    chapterId: str(chapterId), content, words: Number(words) || 0, source: str(source, 40) || 'auto',
+    createdAt: typeof createdAt === 'number' ? createdAt : undefined,
+  })
+  res.json({ added })
+})
+
+// ---------- Fichiers audio du fond sonore ----------
+
+app.get('/api/sounds', requireUser, (req, res) => {
+  res.json({ sounds: media.listSounds(req.user!.id), maxFile: media.SOUND_MAX, maxTotal: media.SOUNDS_TOTAL_MAX })
+})
+
+app.get('/api/sounds/:id', requireUser, (req, res) => {
+  const s = media.getSound(req.user!.id, req.params.id as string)
+  if (!s) return bad(res, 'not_found', 404)
+  res.setHeader('Content-Type', s.mime || 'application/octet-stream')
+  res.setHeader('Cache-Control', 'private, max-age=86400')
+  res.send(Buffer.from(s.data))
+})
+
+// Le fichier arrive tel quel ; son nom est dans l'adresse (?name=...).
+app.post('/api/sounds', requireUser, express.raw({ type: () => true, limit: media.SOUND_MAX }), (req, res) => {
+  const u = req.user!
+  const data = req.body as Buffer
+  const mime = String(req.get('content-type') ?? '')
+  if (!Buffer.isBuffer(data) || !data.length || !mime.startsWith('audio/')) return bad(res, 'bad_file')
+  if (media.soundsTotal(u.id) + data.length > media.SOUNDS_TOTAL_MAX) return bad(res, 'too_many_sounds', 413)
+  const id = str(req.query.id, 20).replace(/[^a-z0-9]/gi, '') || Math.random().toString(36).slice(2, 10)
+  media.addSound(u.id, { id, name: str(req.query.name, 120) || 'son', mime, data })
+  res.json({ sound: media.listSounds(u.id).find((s) => s.id === id) })
+})
+
+app.delete('/api/sounds/:id', requireUser, (req, res) => {
+  media.removeSound(req.user!.id, req.params.id as string)
+  res.json({ ok: true })
+})
+
+// Ajoute les versions et les sons d'un export (sans doublons).
+function importMedia(userId: number, data: unknown) {
+  const d = data as { versions?: unknown; sounds?: unknown }
+  if (Array.isArray(d.versions))
+    for (const v of d.versions as Record<string, unknown>[])
+      if (typeof v.content === 'string' && typeof v.chapterId === 'string')
+        media.addVersion(userId, { chapterId: v.chapterId, content: v.content, words: Number(v.words) || 0, source: str(v.source, 40), createdAt: Number(v.createdAt) || undefined })
+  if (Array.isArray(d.sounds)) {
+    const mine = new Set(media.listSounds(userId).map((s) => s.id))
+    for (const s of d.sounds as Record<string, unknown>[])
+      if (typeof s.id === 'string' && typeof s.data === 'string' && !mine.has(s.id))
+        media.addSound(userId, { id: s.id, name: str(s.name, 120), mime: str(s.mime, 60) || 'audio/mpeg', data: Buffer.from(s.data, 'base64'), addedAt: Number(s.addedAt) || undefined })
+  }
+}
 
 // ---------- Administration : comptes ----------
 

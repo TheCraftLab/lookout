@@ -10,6 +10,7 @@ import { addVersion, listVersions, type Version } from '../lib/versions'
 import { countWords } from '../lib/text'
 import { formatClock } from '../hooks/useSession'
 import { locale, t } from '../lib/i18n'
+import { ApiError } from '../lib/api'
 
 export type PanelName = 'export' | 'import' | 'versions' | 'session' | 'settings' | null
 
@@ -222,6 +223,7 @@ function SoundPicker({ api }: { api: LibraryApi }) {
   const s = api.lib.settings
   const [files, setFiles] = useState<SoundFile[]>([])
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     listSounds().then(setFiles)
@@ -240,9 +242,21 @@ function SoundPicker({ api }: { api: LibraryApi }) {
       return
     }
     setError('')
-    const added = await addSound(file)
-    setFiles(await listSounds())
-    api.setSettings({ sound: `file:${added.id}` })
+    setBusy(true)
+    try {
+      const added = await addSound(file)
+      setFiles(await listSounds())
+      api.setSettings({ sound: `file:${added.id}` })
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : 'offline'
+      setError(
+        code === 'too_big' ? t('Fichier trop lourd (30 Mo au plus).')
+          : code === 'too_many_sounds' ? t('Plus de place pour tes sons sur le serveur. Retires-en un d\'abord.')
+            : t('Envoi impossible : le serveur ne répond pas.'),
+      )
+    } finally {
+      setBusy(false)
+    }
   }
 
   const selectedFile = s.sound.startsWith('file:') ? files.find((f) => `file:${f.id}` === s.sound) : undefined
@@ -256,7 +270,7 @@ function SoundPicker({ api }: { api: LibraryApi }) {
       </div>
       <div className="soundTools">
         <label className="chip">
-          {t('+ Ajouter un fichier audio')}
+          {busy ? t('Envoi…') : t('+ Ajouter un fichier audio')}
           <input type="file" accept="audio/*" hidden onChange={(e) => onAdd(e.target.files?.[0])} />
         </label>
         {selectedFile && (

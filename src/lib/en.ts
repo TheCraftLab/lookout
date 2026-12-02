@@ -425,4 +425,8 @@ export const EN: Record<string, string> = {
   "Clair": "Light",
   "Sombre": "Dark",
   "Système": "System",
+  "Fichier trop lourd (30 Mo au plus).": "File too large (30 MB at most).",
+  "Plus de place pour tes sons sur le serveur. Retires-en un d'abord.": "No more room for your sounds on the server. Remove one first.",
+  "Envoi impossible : le serveur ne répond pas.": "Upload failed: the server is not answering.",
+  "Envoi…": "Uploading…",
 }

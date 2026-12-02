@@ -18,7 +18,8 @@ let server
 // Un « navigateur » minimal : il garde son cookie de session.
 function client() {
   let cookie = ''
-  return async (url, { method = 'GET', body, raw } = {}) => {
+  return async (url, { method = 'GET', body, raw, getCookie } = {}) => {
+    if (getCookie) return cookie
     const headers = { Origin: BASE, Cookie: cookie }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     const res = await fetch(BASE + url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined })
@@ -28,6 +29,8 @@ function client() {
     return { status: res.status, data, headers: res.headers }
   }
 }
+
+const cookieOf = (c) => c('', { getCookie: true })
 
 const library = (text) => ({
   version: 1,
@@ -139,6 +142,40 @@ describe('textes', () => {
   })
 })
 
+describe('versions et sons sur le serveur', () => {
+  test('garde les versions d\'un chapitre, sans doublon', async () => {
+    await admin('/api/versions', { method: 'POST', body: { chapterId: 'c1', content: 'Premier jet', words: 2, source: 'auto' } })
+    const again = await admin('/api/versions', { method: 'POST', body: { chapterId: 'c1', content: 'Premier jet', words: 2, source: 'auto' } })
+    assert.equal(again.data.added, false)
+    await admin('/api/versions', { method: 'POST', body: { chapterId: 'c1', content: 'Deuxième jet', words: 2, source: 'Ctrl+S' } })
+    const list = (await admin('/api/versions?chapter=c1')).data.versions
+    assert.deepEqual(list.map((v) => v.content), ['Deuxième jet', 'Premier jet'])
+  })
+  test('ne garde que les 30 dernières', async () => {
+    for (let i = 0; i < 35; i++) await admin('/api/versions', { method: 'POST', body: { chapterId: 'c9', content: 'v' + i, words: 1, source: 'auto' } })
+    const list = (await admin('/api/versions?chapter=c9')).data.versions
+    assert.equal(list.length, 30)
+    assert.equal(list[0].content, 'v34')
+  })
+  test('chaque compte ne voit que ses versions', async () => {
+    assert.equal((await lea('/api/versions?chapter=c1')).data.versions.length, 0)
+  })
+  test('envoie, relit et retire un fichier audio', async () => {
+    const bytes = Buffer.from('ID3 faux mp3 pour le test')
+    const up = await fetch(BASE + '/api/sounds?id=pluie&name=Pluie', { method: 'POST', headers: { Origin: BASE, Cookie: await cookieOf(admin), 'Content-Type': 'audio/mpeg' }, body: bytes })
+    assert.equal(up.status, 200)
+    const list = (await admin('/api/sounds')).data.sounds
+    assert.equal(list[0].name, 'Pluie')
+    const got = await admin('/api/sounds/pluie', { raw: true })
+    assert.equal(got.data.toString(), bytes.toString())
+    assert.equal((await lea('/api/sounds/pluie')).status, 404)
+  })
+  test('refuse un fichier qui n\'est pas du son', async () => {
+    const up = await fetch(BASE + '/api/sounds?name=x', { method: 'POST', headers: { Origin: BASE, Cookie: await cookieOf(admin), 'Content-Type': 'text/html' }, body: '<script>' })
+    assert.equal(up.status, 400)
+  })
+})
+
 describe('export et sauvegardes', () => {
   test('exporte le compte en fichier .lookout', async () => {
     const r = await admin('/api/me/export', { raw: true })
@@ -146,6 +183,8 @@ describe('export et sauvegardes', () => {
     const file = JSON.parse(gunzipSync(r.data).toString('utf8'))
     assert.equal(file.format, 'lookout-account')
     assert.equal(file.library.projects[0].name, 'Roman')
+    assert.ok(file.versions.some((v) => v.content === 'Deuxième jet'))
+    assert.equal(file.sounds[0].name, 'Pluie')
   })
   test('copie de sécurité du compte avant une suppression', async () => {
     const r = await admin('/api/me/safety-copy', { method: 'POST', body: {} })

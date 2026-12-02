@@ -27,9 +27,9 @@ import { countNames, makeNameFinder } from './lib/universe'
 import type { EntryType } from './types'
 import { ExportPanel, ImportPanel, SessionPanel, SettingsPanel, VersionsPanel, type PanelName } from './components/Panels'
 import { countWords } from './lib/text'
-import { addVersion } from './lib/versions'
+import { addVersion, flushLocalVersions } from './lib/versions'
 import { playFile, setVolume, stopAmbience } from './lib/ambience'
-import { getSound, insideClaude, youtubeEmbed } from './lib/sounds'
+import { flushLocalSounds, getSound, insideClaude, youtubeEmbed } from './lib/sounds'
 import { locale, t } from './lib/i18n'
 import { applyTheme } from './lib/theme'
 
@@ -195,6 +195,11 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   const snapshot = useCallback((source: 'auto' | 'Ctrl+S') => {
     const c = chapterRef.current
     if (c.content.trim()) void addVersion({ chapterId: c.id, content: c.content, words: countWords(c.content), source })
+  }, [])
+  // À l'ouverture : ce qui était resté dans ce navigateur part sur le serveur.
+  useEffect(() => {
+    void flushLocalVersions()
+    void flushLocalSounds()
   }, [])
   useEffect(() => {
     const id = setInterval(() => snapshot('auto'), SNAPSHOT_EVERY_MS)

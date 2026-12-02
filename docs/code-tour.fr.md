@@ -27,7 +27,7 @@ Le code de Lookout est commenté en français, pour qu'on puisse l'apprendre en 
 | `lib/proofread.ts`, `components/ProofPanel.tsx` | Mode relecture |
 | `components/IdeasOverlay.tsx` | Carnet d'idées (Ctrl+K) |
 | `lib/files.ts` | Export .txt/.md/.docx/.pdf/.html et import .txt/.md/.docx |
-| `lib/versions.ts` | Historique des versions, rangé dans IndexedDB |
+| `lib/versions.ts` | Historique des versions, gardé sur le serveur (IndexedDB en réserve hors ligne) |
 | `lib/sounds.ts`, `lib/ambience.ts` | Fond sonore : tes fichiers audio et les liens YouTube |
 | `hooks/useSession.ts` | Minuteur de séance et objectif de mots |
 | `components/Panels.tsx` | Panneaux Exporter, Importer, Versions, Minuteur, Réglages |
@@ -48,6 +48,7 @@ Pour un nouveau texte, écris-le en français dans `t()`, puis ajoute sa ligne d
 | `db.ts` | La base SQLite : tables, réglages, comptes |
 | `auth.ts` | Mots de passe (scrypt), sessions (cookie), blocage après 5 essais ratés |
 | `library.ts` | Les textes de chaque compte, export et import |
+| `media.ts` | Historique des versions et fichiers audio de chaque compte |
 | `backups.ts` | Sauvegardes de nuit, téléchargement, restauration |
 
 ## L'API

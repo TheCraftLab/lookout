@@ -5,6 +5,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
+import { MEDIA_SCHEMA } from './media.js'
 
 export const DATA_DIR = process.env.DATA_DIR ?? path.resolve('data')
 export const DB_FILE = path.join(DATA_DIR, 'lookout.db')
@@ -60,6 +61,7 @@ export function openDb() {
   // WAL : lectures et écritures en même temps, et plus solide en cas de coupure.
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;')
   db.exec(SCHEMA)
+  db.exec(MEDIA_SCHEMA)
 }
 
 export const getDb = () => db
