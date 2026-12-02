@@ -92,7 +92,6 @@ export const EN: Record<string, string> = {
   // ---------- Éditeur, notes, idées ----------
   'Texte du chapitre': 'Chapter text',
   'Insérer une fiche': 'Insert a card',
-  'Aucune fiche ne correspond. Échap pour fermer.': 'No card matches. Esc to close.',
   'Notes en marge': 'Margin notes',
   'Clique pour écrire la note': 'Click to write the note',
   'Voir le passage': 'Show the passage',
@@ -397,4 +396,7 @@ export const EN: Record<string, string> = {
   'Inscription libre': 'Open sign-up',
   "N'importe qui peut créer un compte depuis l'écran de connexion": 'Anyone can create an account from the login screen',
   "Coupée : seul l'admin crée des comptes. À n'ouvrir que si ton serveur est réservé à des gens de confiance.": 'Off: only the admin creates accounts. Only turn it on if your server is for people you trust.',
+  "+ Créer : {type}": "+ Create: {type}",
+  "Tape un nom pour chercher une fiche, ou pour la créer. Échap pour fermer.": "Type a name to find a card, or to create it. Esc to close.",
+  "Fiche « {name} » créée. Tu pourras la remplir dans Univers.": "Card “{name}” created. You can fill it in later in World.",
 }

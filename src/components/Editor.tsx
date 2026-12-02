@@ -27,12 +27,15 @@ type Props = {
   sheetRef?: React.RefObject<HTMLDivElement | null>
   children?: ReactNode // éléments posés sur la feuille (notes en marge)
   mentions?: Mention[] // les fiches qu'on peut insérer en tapant « @ »
+  // Créer une fiche depuis « @ » quand le nom tapé n'existe pas encore
+  creatable?: { type: string; label: string; color: string }[]
+  onCreateEntry?: (type: string, name: string) => void
 }
 
-// Une fiche proposée après « @ »
-export type Mention = { id: string; name: string; hint: string; color: string; search: string }
+// Une fiche proposée après « @ ». « create » : la ligne « + Créer … ».
+export type Mention = { id: string; name: string; hint: string; color: string; search: string; create?: string }
 
-export function Editor({ content, focus, typewriter, onChange, onTyping, extraRanges, noDim, onCtrlClick, onSelectionChange, selectRequest, sheetRef, children, mentions }: Props) {
+export function Editor({ content, focus, typewriter, onChange, onTyping, extraRanges, noDim, onCtrlClick, onSelectionChange, selectRequest, sheetRef, children, mentions, creatable, onCreateEntry }: Props) {
   const [caret, setCaret] = useState(content.length)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const caretRef = useRef<HTMLSpanElement>(null)
@@ -45,11 +48,18 @@ export function Editor({ content, focus, typewriter, onChange, onTyping, extraRa
   const [pendingCaret, setPendingCaret] = useState<number | null>(null)
   const atQuery = atPos !== null ? content.slice(atPos + 1, caret) : ''
   const atOpen = atPos !== null && content[atPos] === '@' && caret > atPos && !/\n/.test(atQuery) && atQuery.length <= 30
-  const choices = atOpen
-    ? (mentions ?? []).filter((m) => m.search.toLowerCase().includes(atQuery.toLowerCase())).slice(0, 8)
-    : []
+  const found = atOpen ? (mentions ?? []).filter((m) => m.search.toLowerCase().includes(atQuery.toLowerCase())) : []
+  // Le nom tapé n'est pas une fiche : on propose de la créer, un type par ligne.
+  const typed = atQuery.trim()
+  const exists = found.some((m) => m.name.toLowerCase() === typed.toLowerCase())
+  const createLines: Mention[] =
+    atOpen && typed && !exists && onCreateEntry
+      ? (creatable ?? []).map((c) => ({ id: 'new:' + c.type, name: typed, hint: t('+ Créer : {type}', { type: c.label }), color: c.color, search: '', create: c.type }))
+      : []
+  const choices = [...found.slice(0, createLines.length ? 4 : 8), ...createLines]
   const insertMention = (m: Mention) => {
     if (atPos === null) return
+    if (m.create) onCreateEntry?.(m.create, m.name)
     onChange(content.slice(0, atPos) + m.name + content.slice(caret))
     setPendingCaret(atPos + m.name.length)
     setAtPos(null)
@@ -121,7 +131,7 @@ export function Editor({ content, focus, typewriter, onChange, onTyping, extraRa
             const pos = e.target.selectionStart
             const v = e.target.value
             // Un « @ » tapé en début de mot ouvre la liste des fiches
-            if (mentions?.length && v.length === content.length + 1 && v[pos - 1] === '@' && (pos === 1 || /\s|[(«"']/.test(v[pos - 2]))) {
+            if ((mentions?.length || onCreateEntry) && v.length === content.length + 1 && v[pos - 1] === '@' && (pos === 1 || /\s|[(«"']/.test(v[pos - 2]))) {
               setAtPos(pos - 1)
               setPick(0)
             }
@@ -174,13 +184,13 @@ function MentionList({ caretRef, choices, pick, onPick }: { caretRef: React.RefO
   const left = mark ? Math.min(mark.offsetLeft, 420) : 0
   return (
     <div className="mentions" style={{ top, left }} role="listbox" aria-label={t('Insérer une fiche')}>
-      {choices.length === 0 && <p className="small">{t('Aucune fiche ne correspond. Échap pour fermer.')}</p>}
+      {choices.length === 0 && <p className="small">{t('Tape un nom pour chercher une fiche, ou pour la créer. Échap pour fermer.')}</p>}
       {choices.map((m, i) => (
         <button
           key={m.id}
           role="option"
           aria-selected={i === pick}
-          className={i === pick ? 'on' : ''}
+          className={(i === pick ? 'on' : '') + (m.create ? ' create' : '')}
           // onMouseDown + preventDefault : le texte garde le curseur
           onMouseDown={(e) => {
             e.preventDefault()

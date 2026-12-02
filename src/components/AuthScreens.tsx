@@ -30,9 +30,11 @@ export function Logo({ size = 40 }: { size?: number }) {
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="logo">
       <rect width="48" height="48" rx="11" fill="var(--blue)" />
-      <path d="M17 22v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-      <rect x="12" y="21" width="24" height="18" rx="3.5" fill="#fff" />
-      <rect x="22.8" y="25" width="2.4" height="10" rx="1" fill="#d9480f" />
+      <path d="M16 40 21 18h6l5 22" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinejoin="round" />
+      <path d="M18.6 29h10.8M17.4 34.5h13.2" stroke="#fff" strokeWidth="2" />
+      <rect x="18" y="11" width="12" height="7" rx="1.5" fill="#fff" />
+      <path d="M15 11 24 6l9 5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinejoin="round" />
+      <circle cx="24" cy="14.5" r="1.8" fill="#d9480f" />
     </svg>
   )
 }

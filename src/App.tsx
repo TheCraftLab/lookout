@@ -21,7 +21,7 @@ import { MarginNotes, NotesPanel, placeNotes } from './components/Notes'
 import { ProofPanel } from './components/ProofPanel'
 import { IdeasOverlay } from './components/IdeasOverlay'
 import { proofread } from './lib/proofread'
-import { typeInfo, entrySubtitle, firstName } from './lib/universe'
+import { typeInfo, types, entrySubtitle, firstName } from './lib/universe'
 import type { Mention } from './components/Editor'
 import { countNames, makeNameFinder } from './lib/universe'
 import type { EntryType } from './types'
@@ -355,6 +355,11 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
               selectRequest={selectRequest?.chapterId === api.chapter.id ? selectRequest : null}
               noDim={proofMode}
               mentions={mentions}
+              creatable={types().map((x) => ({ type: x.type, label: x.one, color: x.color }))}
+              onCreateEntry={(type, name) => {
+                api.addEntry(type as EntryType, name)
+                notify(t('Fiche « {name} » créée. Tu pourras la remplir dans Univers.', { name }))
+              }}
               sheetRef={sheetRef}
               onSelectionChange={(start, end) => {
                 selection.current = { start, end }

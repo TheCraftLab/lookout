@@ -336,6 +336,7 @@ mark { background: #ffe58a; color: inherit; border-radius: 2px; }
 .mentions i { grid-row: span 2; align-self: center; width: 10px; height: 10px; border-radius: 50%; }
 .mentions b { font: 500 14px var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mentions small { color: var(--ui); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mentions button.create small { color: var(--blue); font-weight: 500; }
 
 /* ===== Lookout : connexion, comptes, administration ===== */
 .authPage { min-height: 100%; display: grid; place-items: center; padding: 40px max(5vw, 16px); background: var(--side); }

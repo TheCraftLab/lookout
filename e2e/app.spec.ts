@@ -73,6 +73,33 @@ test("l'admin crée un compte, qui ne voit pas les textes des autres", async ({ 
   await expect(lea.locator('textarea')).not.toHaveValue(/Elias/)
 })
 
+const login = async (page: Page, login = 'camille', pass = 'motdepasse123') => {
+  await page.goto('/')
+  await page.fill('#l-login', login)
+  await page.fill('#l-pass', pass)
+  await page.click('.bigBtn')
+  await expect(page.locator('textarea')).toBeVisible()
+}
+
+// Le JSON de la bibliothèque enregistrée sur le serveur.
+const serverLibrary = async (page: Page) => JSON.stringify(await (await page.request.get('/api/library')).json())
+
+test('@ : créer une fiche qui n\'existe pas encore', async ({ page }) => {
+  await login(page)
+  const text = page.locator('textarea')
+  await text.click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Puis @Mira')
+  await expect(page.locator('.mentions')).toContainText('+ Créer : Personnage')
+  await page.keyboard.press('Enter')
+  await expect(text).toHaveValue(/Puis Mira$/)
+  await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).toContain('"name":"Mira"')
+  // Mira est maintenant une fiche : retaper @Mi la propose
+  await page.keyboard.type(' et @Mi')
+  await expect(page.locator('.mentions button >> nth=0')).toContainText('Mira')
+  await page.keyboard.press('Escape')
+})
+
 test("l'interface passe en anglais", async ({ page }) => {
   await page.goto('/')
   await page.fill('#l-login', 'camille')
