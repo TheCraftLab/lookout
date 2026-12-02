@@ -1,0 +1,384 @@
+// Les pages « Mon compte » et « Administration » (comptes, sauvegardes,
+// réglages de l'installation).
+
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { api, type User } from '../lib/api'
+import { forgetCache } from '../lib/storage'
+import { errorText, MIN_PASSWORD } from './AuthScreens'
+import { locale, setLang, t } from '../lib/i18n'
+
+export type AccountView = 'compte' | 'comptes' | 'sauvegardes' | 'installation'
+
+type Props = {
+  user: User
+  page: AccountView
+  onPage: (p: AccountView) => void
+  onUserChange: (u: User) => void
+  onImported: () => void // des projets ont été ajoutés : on recharge les textes
+  notify: (msg: string) => void
+}
+
+export function AccountPages({ user, page, onPage, onUserChange, onImported, notify }: Props) {
+  const admin = user.role === 'admin'
+  const links: [AccountView, string][] = [
+    ['compte', t('Mon compte')],
+    ...(admin ? ([['comptes', t('Comptes')], ['sauvegardes', t('Sauvegardes')], ['installation', t('Réglages de l\'installation')]] as [AccountView, string][]) : []),
+  ]
+  return (
+    <div className="acctPage">
+      <nav className="acctNav" aria-label={t('Compte')}>
+        {links.map(([id, label]) => (
+          <button key={id} className={page === id ? 'on' : ''} onClick={() => onPage(id)}>{label}</button>
+        ))}
+      </nav>
+      <div className="acctMain">
+        {page === 'compte' && <MyAccount user={user} onUserChange={onUserChange} onImported={onImported} notify={notify} />}
+        {admin && page === 'comptes' && <Users me={user} notify={notify} />}
+        {admin && page === 'sauvegardes' && <Backups notify={notify} />}
+        {admin && page === 'installation' && <InstallSettings notify={notify} />}
+      </div>
+    </div>
+  )
+}
+
+const Card = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className="acctCard">
+    <h3>{title}</h3>
+    {children}
+  </section>
+)
+const stop = (e: React.KeyboardEvent) => e.stopPropagation() // Échap ne bascule pas le mode zen
+const fmtDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : t('jamais')
+const fmtSize = (b: number) => (b > 1e6 ? t('{n} Mo', { n: (b / 1e6).toLocaleString(locale(), { maximumFractionDigits: 1 }) }) : t('{n} Ko', { n: Math.ceil(b / 1e3) }))
+
+// ---------- Mon compte ----------
+
+function MyAccount({ user, onUserChange, onImported, notify }: Omit<Props, 'page' | 'onPage'>) {
+  const [name, setName] = useState(user.name)
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [msg, setMsg] = useState('')
+  const [importMsg, setImportMsg] = useState('')
+
+  const patch = async (body: Partial<User>) => {
+    try {
+      const r = await api<{ user: User }>('/api/me', 'PATCH', body)
+      setLang(r.user.lang) // l'interface change de langue tout de suite
+      onUserChange(r.user)
+      notify(t('Enregistré.'))
+    } catch (e) {
+      notify(errorText(e))
+    }
+  }
+
+  return (
+    <>
+      <h2>{t('Mon compte')}</h2>
+      <p className="intro">{user.login} · {user.role === 'admin' ? 'administrateur' : 'auteur'}</p>
+      <div className="acctGrid">
+        <Card title={t('Nom et langue')}>
+          <label className="field">{t('Ton nom')}<input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={stop} onBlur={() => name.trim() && name !== user.name && patch({ name })} /></label>
+          <div className="seg" role="radiogroup" aria-label={t('Langue')}>
+            <button type="button" role="radio" aria-checked={user.lang === 'fr'} onClick={() => patch({ lang: 'fr' })}>Français</button>
+            <button type="button" role="radio" aria-checked={user.lang === 'en'} onClick={() => patch({ lang: 'en' })}>English</button>
+          </div>
+        </Card>
+        <Card title={t('Mot de passe')}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              try {
+                await api('/api/me/password', 'POST', { current, next })
+                setCurrent('')
+                setNext('')
+                setMsg(t('Mot de passe changé. Tes autres appareils devront se reconnecter.'))
+              } catch (err) {
+                setMsg(errorText(err))
+              }
+            }}
+          >
+            <label className="field">{t('Actuel')}<input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} onKeyDown={stop} /></label>
+            <label className="field">{t('Nouveau (')}{MIN_PASSWORD} {t('caractères minimum)')}<input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} onKeyDown={stop} /></label>
+            <button className="chip primary" disabled={!current || !next}>{t('Changer')}</button>
+            {msg && <p className="small" role="status">{msg}</p>}
+          </form>
+        </Card>
+        <Card title={t('Emporter mes textes')}>
+          <p className="small">{t('Un fichier .lookout avec tous tes projets, ton univers, tes notes et tes idées. Pour changer de serveur, ou juste pour l\'avoir chez toi.')}</p>
+          <div className="btnRow">
+            <a className="chip primary" href="/api/me/export" download>{t('Exporter mon compte')}</a>
+            <label className="chip">
+              {t('Importer…')}
+              <input
+                type="file"
+                accept=".lookout,.json,application/json"
+                hidden
+                onChange={async (e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!f) return
+                  try {
+                    const r = await api<{ added: number }>('/api/me/import', 'POST', f)
+                    setImportMsg(r.added > 0 ? t('{added} projet{s} ajouté{s}.', { added: r.added, s: r.added > 1 ? 's' : '' }) : t('Rien de nouveau : ces projets sont déjà là.'))
+                    onImported()
+                  } catch (err) {
+                    setImportMsg(errorText(err))
+                  }
+                }}
+              />
+            </label>
+          </div>
+          <p className="small">{t('L\'import ajoute les projets du fichier à ton compte, sans rien effacer.')}</p>
+          {importMsg && <p className="small" role="status">{importMsg}</p>}
+        </Card>
+      </div>
+    </>
+  )
+}
+
+// ---------- Comptes ----------
+
+type AdminUser = User & { words: number }
+
+function Users({ me, notify }: { me: User; notify: (m: string) => void }) {
+  const [users, setUsers] = useState<AdminUser[]>([])
+  const [version, setVersion] = useState('')
+  const [name, setName] = useState('')
+  const [login, setLogin] = useState('')
+  const [shown, setShown] = useState<{ login: string; password: string } | null>(null) // mot de passe provisoire à transmettre
+  const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
+  const [error, setError] = useState('')
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api<{ users: AdminUser[]; version: string }>('/api/admin/users')
+      setUsers(r.users)
+      setVersion(r.version)
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }, [])
+  useEffect(() => void load(), [load])
+
+  const act = async (fn: () => Promise<void>) => {
+    setError('')
+    try {
+      await fn()
+      await load()
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+
+  return (
+    <>
+      <h2>{t('Comptes')}</h2>
+      <p className="intro">{users.length} {t('compte')}{users.length > 1 ? 's' : ''} {t('sur cette installation · Lookout')} {version}</p>
+      {error && <p className="formError" role="alert">{error}</p>}
+      {shown && (
+        <div className="notice" role="status">
+          <b>{t('Mot de passe provisoire de {login} :', { login: shown.login })} <code>{shown.password}</code></b>
+          <p className="small">{t('Transmets-le à la personne. Il ne sera plus affiché ; elle devra le changer à sa première connexion.')}</p>
+          <button className="chip" onClick={() => setShown(null)}>{t('C\'est noté')}</button>
+        </div>
+      )}
+      <div className="scrollX">
+        <table className="acctTable">
+          <thead>
+            <tr><th>{t('Nom')}</th><th>{t('Identifiant')}</th><th>{t('Rôle')}</th><th>{t('Dernière visite')}</th><th>{t('Mots')}</th><th></th></tr>
+          </thead>
+          <tbody>
+            {users.map((u) => (
+              <tr key={u.id}>
+                <td>{u.name}{u.id === me.id ? t(' (toi)') : ''}</td>
+                <td>{u.login}</td>
+                <td>
+                  <select
+                    value={u.role}
+                    aria-label={t('Rôle de {name}', { name: u.name })}
+                    onChange={(e) => act(async () => void (await api(`/api/admin/users/${u.id}`, 'PATCH', { role: e.target.value })))}
+                  >
+                    <option value="author">{t('Auteur')}</option>
+                    <option value="admin">{t('Admin')}</option>
+                  </select>
+                </td>
+                <td>{u.mustChange ? t('mot de passe provisoire') : fmtDate(u.lastSeen)}</td>
+                <td className="num">{u.words.toLocaleString(locale())}</td>
+                <td>
+                  {u.id !== me.id && (
+                    <div className="btnRow">
+                      <button
+                        className="chip"
+                        onClick={() =>
+                          act(async () => {
+                            const r = await api<{ tempPassword: string }>(`/api/admin/users/${u.id}/reset`, 'POST', {})
+                            setShown({ login: u.login, password: r.tempPassword })
+                          })
+                        }
+                      >
+                        {t('Réinitialiser le mot de passe')}
+                      </button>
+                      {confirmDelete === u.id ? (
+                        <>
+                          <button className="chip danger" onClick={() => act(async () => { await api(`/api/admin/users/${u.id}`, 'DELETE'); setConfirmDelete(null); notify(t('Compte {login} supprimé.', { login: u.login })) })}>{t('Supprimer ses textes aussi')}</button>
+                          <button className="chip" onClick={() => setConfirmDelete(null)}>{t('Annuler')}</button>
+                        </>
+                      ) : (
+                        <button className="chip" onClick={() => setConfirmDelete(u.id)}>{t('Supprimer')}</button>
+                      )}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="acctGrid">
+        <Card title={t('Créer un compte')}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void act(async () => {
+                const r = await api<{ user: User; tempPassword: string }>('/api/admin/users', 'POST', { name, login })
+                setShown({ login: r.user.login, password: r.tempPassword })
+                setName('')
+                setLogin('')
+              })
+            }}
+          >
+            <label className="field">{t('Nom')}<input value={name} placeholder={t('Léa')} onChange={(e) => setName(e.target.value)} onKeyDown={stop} /></label>
+            <label className="field">{t('Identifiant')}<input value={login} placeholder="lea" onChange={(e) => setLogin(e.target.value)} onKeyDown={stop} /></label>
+            <p className="small">{t('Lookout génère un mot de passe provisoire, à changer à la première connexion.')}</p>
+            <button className="chip primary" disabled={!login.trim()}>{t('Créer le compte')}</button>
+          </form>
+        </Card>
+      </div>
+    </>
+  )
+}
+
+// ---------- Sauvegardes ----------
+
+type Backup = { name: string; size: number; createdAt: string; users: number | null; beforeRestore: boolean }
+
+function Backups({ notify }: { notify: (m: string) => void }) {
+  const [list, setList] = useState<Backup[]>([])
+  const [confirm, setConfirm] = useState<string | null>(null) // nom de la sauvegarde à restaurer, ou « upload »
+  const [upload, setUpload] = useState<File | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      setList((await api<{ backups: Backup[] }>('/api/admin/backups')).backups)
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }, [])
+  useEffect(() => void load(), [load])
+
+  // Après une restauration, toutes les données ont changé : on oublie la
+  // copie locale et on recharge la page.
+  const restore = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      if (confirm === 'upload' && upload) await api('/api/admin/restore-upload', 'POST', upload)
+      else await api(`/api/admin/backups/${encodeURIComponent(confirm!)}/restore`, 'POST', {})
+      forgetCache()
+      location.reload()
+    } catch (e) {
+      setError(errorText(e))
+      setBusy(false)
+    }
+  }
+  const label = confirm === 'upload' ? upload?.name : list.find((b) => b.name === confirm) ? fmtDate(list.find((b) => b.name === confirm)!.createdAt) : ''
+
+  return (
+    <>
+      <h2>{t('Sauvegardes')}</h2>
+      <p className="intro">{t('Une sauvegarde complète chaque nuit à 3 h. Les 30 dernières sont gardées.')}</p>
+      <div className="btnRow" style={{ marginBottom: 14 }}>
+        <button className="chip primary" disabled={busy} onClick={async () => { try { await api('/api/admin/backups', 'POST', {}); notify(t('Sauvegarde faite.')); await load() } catch (e) { setError(errorText(e)) } }}>{t('Sauvegarder maintenant')}</button>
+        <label className="chip">
+          {t('Restaurer depuis un fichier…')}
+          <input type="file" accept=".db" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setUpload(f); setConfirm('upload') } }} />
+        </label>
+      </div>
+      {error && <p className="formError" role="alert">{error}</p>}
+      {confirm && (
+        <div className="notice warn" role="alertdialog" aria-label={t('Confirmer la restauration')}>
+          <b>{t('Restaurer « {label} » ?', { label: label ?? '' })}</b>
+          <p className="small">{t('Tous les comptes reviennent à cet état. Ce qui a été écrit depuis est perdu. Une sauvegarde de l\'état actuel est faite juste avant, au cas où.')}</p>
+          <div className="btnRow">
+            <button className="chip danger" disabled={busy} onClick={restore}>{t('Oui, restaurer')}</button>
+            <button className="chip" onClick={() => { setConfirm(null); setUpload(null) }}>{t('Annuler')}</button>
+          </div>
+        </div>
+      )}
+      <div className="scrollX">
+        <table className="acctTable">
+          <thead><tr><th>{t('Date')}</th><th>{t('Comptes')}</th><th>{t('Taille')}</th><th></th></tr></thead>
+          <tbody>
+            {list.length === 0 && <tr><td colSpan={4} className="small">{t('Pas encore de sauvegarde.')}</td></tr>}
+            {list.map((b) => (
+              <tr key={b.name}>
+                <td>{fmtDate(b.createdAt)}{b.beforeRestore ? t(' · avant restauration') : ''}</td>
+                <td className="num">{b.users ?? '?'}</td>
+                <td className="num">{fmtSize(b.size)}</td>
+                <td>
+                  <div className="btnRow">
+                    <a className="chip" href={`/api/admin/backups/${encodeURIComponent(b.name)}`} download>{t('Télécharger')}</a>
+                    <button className="chip warn" onClick={() => setConfirm(b.name)}>{t('Restaurer')}</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small">{t('Chaque sauvegarde est une copie de la base (fichier .db). Range-la ailleurs de temps en temps : NAS, clé USB, autre ordinateur.')}</p>
+    </>
+  )
+}
+
+// ---------- Réglages de l'installation ----------
+
+function InstallSettings({ notify }: { notify: (m: string) => void }) {
+  const [s, setS] = useState<{ defaultLang: 'fr' | 'en'; openRegistration: boolean } | null>(null)
+  useEffect(() => {
+    api<{ defaultLang: 'fr' | 'en'; openRegistration: boolean }>('/api/admin/settings').then(setS, () => notify(t('Le serveur ne répond pas.')))
+  }, [notify])
+  const save = async (patch: Partial<NonNullable<typeof s>>) => {
+    try {
+      setS(await api('/api/admin/settings', 'PATCH', patch))
+      notify(t('Enregistré.'))
+    } catch (e) {
+      notify(errorText(e))
+    }
+  }
+  if (!s) return <p className="small">{t('Chargement…')}</p>
+  return (
+    <>
+      <h2>{t('Réglages de l\'installation')}</h2>
+      <p className="intro">{t('Ils valent pour tous les comptes de ce serveur.')}</p>
+      <div className="acctGrid">
+        <Card title={t('Langue par défaut')}>
+          <div className="seg" role="radiogroup" aria-label={t('Langue par défaut')}>
+            <button type="button" role="radio" aria-checked={s.defaultLang === 'fr'} onClick={() => save({ defaultLang: 'fr' })}>Français</button>
+            <button type="button" role="radio" aria-checked={s.defaultLang === 'en'} onClick={() => save({ defaultLang: 'en' })}>English</button>
+          </div>
+          <p className="small">{t('Celle des nouveaux comptes et de l\'écran de connexion.')}</p>
+        </Card>
+        <Card title={t('Inscription libre')}>
+          <label className="check">
+            <input type="checkbox" checked={s.openRegistration} onChange={(e) => save({ openRegistration: e.target.checked })} /> {t('N\'importe qui peut créer un compte depuis l\'écran de connexion')}
+          </label>
+          <p className="small">{t('Coupée : seul l\'admin crée des comptes. À n\'ouvrir que si ton serveur est réservé à des gens de confiance.')}</p>
+        </Card>
+      </div>
+    </>
+  )
+}

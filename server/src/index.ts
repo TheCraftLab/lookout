@@ -1,0 +1,356 @@
+// Le serveur de Lookout.
+// Il sert l'appli, gère les comptes et garde les textes de chacun dans
+// une base SQLite, avec une sauvegarde chaque nuit.
+//
+// Fichiers à lire ensuite : db.ts (la base), auth.ts (mots de passe et
+// sessions), library.ts (les textes), backups.ts (les sauvegardes).
+
+import express, { type NextFunction, type Request, type Response } from 'express'
+import { existsSync, readFileSync } from 'node:fs'
+import { gunzipSync, gzipSync } from 'node:zlib'
+import path from 'node:path'
+import { DATA_DIR, countUsers, getDb, getSetting, openDb, publicUser, setSetting, userById, userByLogin, type Role } from './db.js'
+import {
+  MIN_PASSWORD, checkPassword, clearFailures, createSession, currentUser, destroySession, destroyUserSessions,
+  hashPassword, isBlocked, recordFailure, requireAdmin, requireUser, tempPassword,
+} from './auth.js'
+import { EXPORT_FORMAT, countLibraryWords, extractLibrary, mergeImport, readLibrary, writeLibrary } from './library.js'
+import { backupPath, listBackups, makeBackup, restoreFrom, restoreFromUpload, scheduleBackups } from './backups.js'
+
+// ---------- Réglages (variables d'environnement) ----------
+const PORT = Number(process.env.PORT ?? 8090)
+const STATIC_DIR = process.env.STATIC_DIR ?? path.resolve('../dist')
+const VERSION = process.env.LOOKOUT_VERSION || readVersion()
+const LANGS = ['fr', 'en']
+
+function readVersion(): string {
+  try {
+    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+  } catch {
+    return 'dev'
+  }
+}
+
+openDb()
+const app = express()
+app.disable('x-powered-by')
+// Derrière un reverse proxy (Caddy, Nginx) sur le réseau local : on lui fait
+// confiance pour savoir si la connexion est en HTTPS.
+app.set('trust proxy', 'loopback, linklocal, uniquelocal')
+app.use(express.json({ limit: '50mb' })) // un roman entier, images comprises, tient largement
+
+// Protection : une requête qui modifie quelque chose doit venir de la page
+// elle-même, pas d'un autre site (on compare l'origine à l'adresse du serveur).
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next()
+  const origin = req.get('origin')
+  let host = ''
+  try {
+    host = origin ? new URL(origin).host : ''
+  } catch {
+    /* origine illisible */
+  }
+  if (origin && host !== req.get('host')) {
+    res.status(403).json({ error: 'bad_origin' })
+    return
+  }
+  next()
+})
+
+const bad = (res: Response, error: string, status = 400) => res.status(status).json({ error })
+const cleanLogin = (s: unknown) => (typeof s === 'string' ? s.trim().toLowerCase() : '')
+const validLogin = (s: string) => /^[a-z0-9._-]{2,32}$/.test(s)
+const cleanName = (s: unknown) => (typeof s === 'string' ? s.trim().slice(0, 60) : '')
+const nowIso = () => new Date().toISOString()
+
+// ---------- État de l'installation ----------
+
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    app: 'lookout',
+    version: VERSION,
+    needsSetup: countUsers() === 0,
+    openRegistration: getSetting('open_registration', '0') === '1',
+    defaultLang: getSetting('default_lang', 'fr'),
+  })
+})
+
+// Premier lancement : le premier compte créé est l'admin.
+app.post('/api/setup', async (req, res) => {
+  if (countUsers() > 0) return bad(res, 'already_setup', 409)
+  const { name, login, password, lang } = req.body ?? {}
+  const id = await createUser(res, { name, login, password, role: 'admin', lang })
+  if (!id) return
+  if (LANGS.includes(lang)) setSetting('default_lang', lang)
+  createSession(res, req, id, true)
+  res.json({ user: publicUser(userById(id)!) })
+})
+
+// Inscription libre, seulement si l'admin l'a ouverte.
+app.post('/api/register', async (req, res) => {
+  if (getSetting('open_registration', '0') !== '1') return bad(res, 'registration_closed', 403)
+  const { name, login, password } = req.body ?? {}
+  const id = await createUser(res, { name, login, password, role: 'author', lang: getSetting('default_lang', 'fr') })
+  if (!id) return
+  createSession(res, req, id, true)
+  res.json({ user: publicUser(userById(id)!) })
+})
+
+// Crée un compte. Renvoie son numéro, ou null après avoir répondu l'erreur.
+async function createUser(
+  res: Response,
+  o: { name: unknown; login: unknown; password: unknown; role: Role; lang: unknown; mustChange?: boolean },
+): Promise<number | null> {
+  const login = cleanLogin(o.login)
+  const name = cleanName(o.name) || login
+  if (!validLogin(login)) {
+    bad(res, 'bad_login')
+    return null
+  }
+  if (typeof o.password !== 'string' || o.password.length < MIN_PASSWORD) {
+    bad(res, 'short_password')
+    return null
+  }
+  if (userByLogin(login)) {
+    bad(res, 'login_taken', 409)
+    return null
+  }
+  const lang = LANGS.includes(o.lang as string) ? (o.lang as string) : getSetting('default_lang', 'fr')
+  const r = getDb()
+    .prepare('INSERT INTO users (name, login, pass_hash, role, lang, must_change, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(name, login, await hashPassword(o.password), o.role, lang, o.mustChange ? 1 : 0, nowIso())
+  return Number(r.lastInsertRowid)
+}
+
+// ---------- Connexion ----------
+
+app.post('/api/login', async (req, res) => {
+  const login = cleanLogin(req.body?.login)
+  const password = typeof req.body?.password === 'string' ? req.body.password : ''
+  const keys = ['login:' + login, 'ip:' + req.ip]
+  const wait = isBlocked(keys)
+  if (wait) {
+    res.status(429).json({ error: 'too_many_tries', retryInMinutes: Math.ceil(wait / 60000) })
+    return
+  }
+  const user = userByLogin(login)
+  // Même temps de réponse que le compte existe ou non.
+  const ok = user ? await checkPassword(password, user.pass_hash) : (await hashPassword(password), false)
+  if (!user || !ok) {
+    recordFailure(keys)
+    return bad(res, 'bad_credentials', 401)
+  }
+  clearFailures(keys)
+  createSession(res, req, user.id, req.body?.remember !== false)
+  res.json({ user: publicUser(user) })
+})
+
+app.post('/api/logout', (req, res) => {
+  destroySession(req, res)
+  res.json({ ok: true })
+})
+
+// ---------- Mon compte ----------
+
+app.get('/api/me', (req, res) => {
+  const u = currentUser(req)
+  if (!u) return bad(res, 'not_logged_in', 401)
+  res.json({ user: publicUser(u) })
+})
+
+app.patch('/api/me', requireUser, (req, res) => {
+  const u = req.user!
+  const name = cleanName(req.body?.name) || u.name
+  const lang = LANGS.includes(req.body?.lang) ? req.body.lang : u.lang
+  getDb().prepare('UPDATE users SET name = ?, lang = ? WHERE id = ?').run(name, lang, u.id)
+  res.json({ user: publicUser(userById(u.id)!) })
+})
+
+app.post('/api/me/password', requireUser, async (req, res) => {
+  const u = req.user!
+  const { current, next } = req.body ?? {}
+  if (!(await checkPassword(String(current ?? ''), u.pass_hash))) return bad(res, 'bad_credentials', 401)
+  if (typeof next !== 'string' || next.length < MIN_PASSWORD) return bad(res, 'short_password')
+  getDb().prepare('UPDATE users SET pass_hash = ?, must_change = 0 WHERE id = ?').run(await hashPassword(next), u.id)
+  // On déconnecte les autres appareils, puis on reconnecte celui-ci.
+  destroyUserSessions(u.id)
+  createSession(res, req, u.id, true)
+  res.json({ ok: true })
+})
+
+// Export : un fichier .lookout (JSON compressé) avec toute la bibliothèque.
+app.get('/api/me/export', requireUser, (req, res) => {
+  const u = req.user!
+  const payload = { format: EXPORT_FORMAT, version: 1, exportedAt: nowIso(), app: VERSION, name: u.name, library: readLibrary(u.id).library }
+  res.setHeader('Content-Type', 'application/octet-stream')
+  res.setHeader('Content-Disposition', `attachment; filename="lookout-${u.login}-${nowIso().slice(0, 10)}.lookout"`)
+  res.send(gzipSync(JSON.stringify(payload)))
+})
+
+// Import : ajoute les projets du fichier, sans rien effacer.
+app.post('/api/me/import', requireUser, express.raw({ type: () => true, limit: '100mb' }), (req, res) => {
+  const u = req.user!
+  const bytes = req.body as Buffer
+  let data: unknown
+  try {
+    const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes).toString('utf8') : bytes.toString('utf8')
+    data = JSON.parse(text)
+  } catch {
+    return bad(res, 'bad_file')
+  }
+  const incoming = extractLibrary(data)
+  if (!incoming) return bad(res, 'bad_file')
+  const current = readLibrary(u.id)
+  const { library, added } = mergeImport(current.library, incoming)
+  const saved = writeLibrary(u.id, current.revision + 1, library)
+  res.json({ added, revision: saved.revision, savedAt: saved.savedAt, library: saved.library })
+})
+
+// ---------- Les textes ----------
+
+app.get('/api/library', requireUser, (req, res) => {
+  res.json(readLibrary(req.user!.id))
+})
+
+// On n'accepte l'envoi que si l'appli connaît la dernière révision.
+// Sinon (409 = conflit), on lui renvoie la version du serveur pour qu'elle fusionne.
+app.put('/api/library', requireUser, (req, res) => {
+  const { baseRevision, library } = req.body ?? {}
+  if (typeof baseRevision !== 'number' || !library || typeof library !== 'object' || !Array.isArray(library.projects)) return bad(res, 'bad_request')
+  const current = readLibrary(req.user!.id)
+  if (baseRevision !== current.revision) {
+    res.status(409).json(current)
+    return
+  }
+  const saved = writeLibrary(req.user!.id, current.revision + 1, library)
+  res.json({ revision: saved.revision, savedAt: saved.savedAt })
+})
+
+// ---------- Administration : comptes ----------
+
+app.get('/api/admin/users', requireAdmin, (_req, res) => {
+  const rows = getDb().prepare('SELECT id FROM users ORDER BY created_at').all() as { id: number }[]
+  res.json({
+    users: rows.map(({ id }) => ({ ...publicUser(userById(id)!), words: countLibraryWords(id) })),
+    version: VERSION,
+  })
+})
+
+// L'admin crée un compte avec un mot de passe provisoire, à changer à la première connexion.
+app.post('/api/admin/users', requireAdmin, async (req, res) => {
+  const password = tempPassword()
+  const id = await createUser(res, {
+    name: req.body?.name,
+    login: req.body?.login,
+    password,
+    role: req.body?.role === 'admin' ? 'admin' : 'author',
+    lang: req.body?.lang,
+    mustChange: true,
+  })
+  if (!id) return
+  res.json({ user: publicUser(userById(id)!), tempPassword: password })
+})
+
+app.post('/api/admin/users/:id/reset', requireAdmin, async (req, res) => {
+  const u = userById(Number(req.params.id))
+  if (!u) return bad(res, 'not_found', 404)
+  const password = tempPassword()
+  getDb().prepare('UPDATE users SET pass_hash = ?, must_change = 1 WHERE id = ?').run(await hashPassword(password), u.id)
+  destroyUserSessions(u.id)
+  res.json({ tempPassword: password })
+})
+
+const adminCount = () => (getDb().prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'").get() as { n: number }).n
+
+app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
+  const u = userById(Number(req.params.id))
+  if (!u) return bad(res, 'not_found', 404)
+  const role: Role = req.body?.role === 'admin' ? 'admin' : 'author'
+  if (u.role === 'admin' && role !== 'admin' && adminCount() <= 1) return bad(res, 'last_admin', 409)
+  getDb().prepare('UPDATE users SET role = ? WHERE id = ?').run(role, u.id)
+  res.json({ user: publicUser(userById(u.id)!) })
+})
+
+// Supprimer un compte efface aussi ses textes (les sauvegardes les gardent).
+app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
+  const u = userById(Number(req.params.id))
+  if (!u) return bad(res, 'not_found', 404)
+  if (u.id === req.user!.id) return bad(res, 'cannot_delete_self', 409)
+  getDb().prepare('DELETE FROM users WHERE id = ?').run(u.id)
+  res.json({ ok: true })
+})
+
+const installSettings = () => ({ defaultLang: getSetting('default_lang', 'fr'), openRegistration: getSetting('open_registration', '0') === '1' })
+
+app.get('/api/admin/settings', requireAdmin, (_req, res) => {
+  res.json(installSettings())
+})
+
+app.patch('/api/admin/settings', requireAdmin, (req, res) => {
+  if (LANGS.includes(req.body?.defaultLang)) setSetting('default_lang', req.body.defaultLang)
+  if (typeof req.body?.openRegistration === 'boolean') setSetting('open_registration', req.body.openRegistration ? '1' : '0')
+  res.json(installSettings())
+})
+
+// ---------- Administration : sauvegardes ----------
+
+app.get('/api/admin/backups', requireAdmin, (_req, res) => {
+  res.json({ backups: listBackups() })
+})
+
+app.post('/api/admin/backups', requireAdmin, (_req, res) => {
+  res.json({ name: makeBackup() })
+})
+
+app.get('/api/admin/backups/:name', requireAdmin, (req, res) => {
+  const file = backupPath(String(req.params.name))
+  if (!file) return bad(res, 'not_found', 404)
+  res.download(file)
+})
+
+app.post('/api/admin/backups/:name/restore', requireAdmin, (req, res) => {
+  const file = backupPath(String(req.params.name))
+  if (!file) return bad(res, 'not_found', 404)
+  const safety = restoreFrom(file)
+  stayLoggedIn(req, res)
+  res.json({ ok: true, safety })
+})
+
+// Après une restauration, la base a changé : on reconnecte l'admin qui
+// l'a lancée (s'il existe dans la sauvegarde), pour qu'il ne soit pas mis dehors.
+function stayLoggedIn(req: Request, res: Response) {
+  const again = userByLogin(req.user!.login)
+  if (again) createSession(res, req, again.id, true)
+}
+
+app.post('/api/admin/restore-upload', requireAdmin, express.raw({ type: () => true, limit: '500mb' }), (req, res) => {
+  const safety = restoreFromUpload(req.body as Buffer)
+  if (!safety) return bad(res, 'bad_file')
+  stayLoggedIn(req, res)
+  res.json({ ok: true, safety })
+})
+
+// Une route d'API inconnue répond en JSON, pas avec la page de l'appli.
+app.use('/api', (_req, res) => bad(res, 'not_found', 404))
+
+// ---------- L'appli elle-même ----------
+if (existsSync(STATIC_DIR)) {
+  // Les fichiers de assets/ ont un nom qui change à chaque version : le
+  // navigateur peut les garder longtemps. index.html, lui, est toujours relu.
+  app.use(
+    express.static(STATIC_DIR, {
+      setHeaders: (res, file) => res.setHeader('Cache-Control', file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache'),
+    }),
+  )
+  app.get('/{*path}', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache')
+    res.sendFile(path.join(STATIC_DIR, 'index.html'))
+  })
+}
+
+scheduleBackups()
+app.listen(PORT, () => {
+  console.log(`Lookout ${VERSION} est prêt sur le port ${PORT} (données : ${DATA_DIR})`)
+  if (countUsers() === 0) console.log('Aucun compte : ouvre l’appli pour créer le compte administrateur.')
+})

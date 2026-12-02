@@ -1,0 +1,242 @@
+// Le cœur de l'appli : la zone d'écriture avec le focus.
+//
+// L'astuce : deux couches l'une sur l'autre, avec exactement la même police.
+// 1. En dessous, un « miroir » : une copie du texte, mise en forme
+//    (phrases pâles, Markdown léger). C'est ce que tu vois.
+// 2. Au-dessus, un vrai <textarea> au texte transparent : c'est là que
+//    tu tapes. On n'en voit que le curseur et la sélection.
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { FocusMode } from '../types'
+import { activeSegment, markdownRanges, splitParagraphs, splitSentences, type StyleRange } from '../lib/text'
+import { t } from '../lib/i18n'
+
+type Props = {
+  content: string
+  focus: FocusMode
+  typewriter: boolean
+  onChange: (text: string) => void
+  onTyping: () => void
+  extraRanges?: StyleRange[] // noms reconnus, notes, relecture...
+  noDim?: boolean // pas d'estompage (mode relecture)
+  onCtrlClick?: (position: number) => void // Ctrl+clic sur le texte
+  onSelectionChange?: (start: number, end: number) => void
+  // Demande de sélection venue de l'extérieur (résultat de recherche).
+  // « key » change à chaque demande, même pour la même position.
+  selectRequest?: { start: number; end: number; key: number } | null
+  sheetRef?: React.RefObject<HTMLDivElement | null>
+  children?: ReactNode // éléments posés sur la feuille (notes en marge)
+  mentions?: Mention[] // les fiches qu'on peut insérer en tapant « @ »
+}
+
+// Une fiche proposée après « @ »
+export type Mention = { id: string; name: string; hint: string; color: string; search: string }
+
+export function Editor({ content, focus, typewriter, onChange, onTyping, extraRanges, noDim, onCtrlClick, onSelectionChange, selectRequest, sheetRef, children, mentions }: Props) {
+  const [caret, setCaret] = useState(content.length)
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const caretRef = useRef<HTMLSpanElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+
+  // ---- « @ » : insérer le nom d'une fiche ----
+  // atPos = position du « @ » tapé, ou null quand la liste est fermée.
+  const [atPos, setAtPos] = useState<number | null>(null)
+  const [pick, setPick] = useState(0) // ligne choisie dans la liste
+  const [pendingCaret, setPendingCaret] = useState<number | null>(null)
+  const atQuery = atPos !== null ? content.slice(atPos + 1, caret) : ''
+  const atOpen = atPos !== null && content[atPos] === '@' && caret > atPos && !/\n/.test(atQuery) && atQuery.length <= 30
+  const choices = atOpen
+    ? (mentions ?? []).filter((m) => m.search.toLowerCase().includes(atQuery.toLowerCase())).slice(0, 8)
+    : []
+  const insertMention = (m: Mention) => {
+    if (atPos === null) return
+    onChange(content.slice(0, atPos) + m.name + content.slice(caret))
+    setPendingCaret(atPos + m.name.length)
+    setAtPos(null)
+  }
+  // Après l'insertion, on replace le curseur juste après le nom.
+  useEffect(() => {
+    const el = inputRef.current
+    if (pendingCaret === null || !el) return
+    el.focus()
+    el.setSelectionRange(pendingCaret, pendingCaret)
+    setCaret(pendingCaret)
+    setPendingCaret(null)
+  }, [pendingCaret])
+
+  // useMemo : on ne recalcule que si le texte ou le curseur change.
+  const nodes = useMemo(
+    () => renderMirror(content, caret, noDim ? 'aucun' : focus, caretRef, extraRanges ?? []),
+    [content, caret, focus, noDim, extraRanges],
+  )
+
+  // Sélection demandée de l'extérieur : on place le curseur et on sélectionne.
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el || !selectRequest) return
+    el.focus()
+    el.setSelectionRange(selectRequest.start, selectRequest.end)
+    setCaret(selectRequest.start)
+  }, [selectRequest])
+
+  // Après chaque affichage : on fait défiler pour garder le curseur visible
+  // (ou au milieu de l'écran en mode machine à écrire).
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current
+    const mark = caretRef.current
+    if (!scroller || !mark) return
+    const sRect = scroller.getBoundingClientRect()
+    const mRect = mark.getBoundingClientRect()
+    const y = mRect.top - sRect.top // position du curseur dans la zone visible
+    if (typewriter) {
+      scroller.scrollTop += y - sRect.height / 2 + mRect.height / 2
+    } else if (y < 40) {
+      scroller.scrollTop += y - 40
+    } else if (y > sRect.height - 80) {
+      scroller.scrollTop += y - (sRect.height - 80)
+    }
+  }, [nodes, typewriter])
+
+  const syncCaret = () => {
+    const el = inputRef.current
+    if (!el) return
+    setCaret(el.selectionStart)
+    onSelectionChange?.(el.selectionStart, el.selectionEnd)
+  }
+
+  return (
+    <div className={`scroller${typewriter ? ' typewriter' : ''}`} ref={scrollerRef}>
+      <div className="sheet" ref={sheetRef}>
+        <div className="mirror" aria-hidden="true">
+          {nodes}
+        </div>
+        <textarea
+          ref={inputRef}
+          className="input"
+          value={content}
+          spellCheck
+          autoFocus
+          aria-label={t('Texte du chapitre')}
+          onChange={(e) => {
+            const pos = e.target.selectionStart
+            const v = e.target.value
+            // Un « @ » tapé en début de mot ouvre la liste des fiches
+            if (mentions?.length && v.length === content.length + 1 && v[pos - 1] === '@' && (pos === 1 || /\s|[(«"']/.test(v[pos - 2]))) {
+              setAtPos(pos - 1)
+              setPick(0)
+            }
+            onChange(v)
+            setCaret(pos)
+          }}
+          onSelect={syncCaret}
+          onKeyUp={syncCaret}
+          onClick={(e) => {
+            syncCaret()
+            if ((e.ctrlKey || e.metaKey) && onCtrlClick) onCtrlClick(e.currentTarget.selectionStart)
+          }}
+          onKeyDown={(e) => {
+            if (atOpen) {
+              // La liste des fiches est ouverte : les flèches, Entrée et Échap la pilotent.
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                const n = Math.max(1, choices.length)
+                setPick((p) => (p + (e.key === 'ArrowDown' ? 1 : n - 1)) % n)
+                return
+              }
+              if ((e.key === 'Enter' || e.key === 'Tab') && choices.length > 0) {
+                e.preventDefault()
+                insertMention(choices[Math.min(pick, choices.length - 1)])
+                return
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault() // ne bascule pas le mode zen
+                setAtPos(null)
+                return
+              }
+            }
+            // Une vraie touche de frappe (pas Ctrl, pas les flèches) : mode zen.
+            if (!e.ctrlKey && !e.metaKey && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace')) onTyping()
+          }}
+        />
+        {children}
+        {atOpen && (
+          <MentionList caretRef={caretRef} choices={choices} pick={Math.min(pick, choices.length - 1)} onPick={insertMention} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+// La petite liste qui s'ouvre sous le curseur après « @ ».
+function MentionList({ caretRef, choices, pick, onPick }: { caretRef: React.RefObject<HTMLSpanElement | null>; choices: Mention[]; pick: number; onPick: (m: Mention) => void }) {
+  const mark = caretRef.current
+  const top = mark ? mark.offsetTop + 34 : 0
+  const left = mark ? Math.min(mark.offsetLeft, 420) : 0
+  return (
+    <div className="mentions" style={{ top, left }} role="listbox" aria-label={t('Insérer une fiche')}>
+      {choices.length === 0 && <p className="small">{t('Aucune fiche ne correspond. Échap pour fermer.')}</p>}
+      {choices.map((m, i) => (
+        <button
+          key={m.id}
+          role="option"
+          aria-selected={i === pick}
+          className={i === pick ? 'on' : ''}
+          // onMouseDown + preventDefault : le texte garde le curseur
+          onMouseDown={(e) => {
+            e.preventDefault()
+            onPick(m)
+          }}
+        >
+          <i style={{ background: m.color }} />
+          <b>{m.name}</b>
+          <small>{m.hint}</small>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// Construit le texte mis en forme du miroir.
+function renderMirror(
+  text: string,
+  caret: number,
+  focus: FocusMode,
+  caretRef: React.RefObject<HTMLSpanElement | null>,
+  extra: StyleRange[],
+): ReactNode[] {
+  // 1. Le morceau actif (phrase ou paragraphe) qui reste net
+  const segments = focus === 'paragraphe' ? splitParagraphs(text) : splitSentences(text)
+  const active = focus === 'aucun' ? { start: 0, end: text.length } : activeSegment(segments, caret) ?? { start: 0, end: 0 }
+
+  // 2. Les plages de Markdown
+  const ranges = [...markdownRanges(text), ...extra]
+
+  // 3. On coupe le texte à chaque endroit où le style change
+  const cuts = new Set<number>([0, text.length, active.start, active.end, caret])
+  for (const r of ranges) {
+    cuts.add(r.start)
+    cuts.add(r.end)
+  }
+  const points = [...cuts].filter((n) => n >= 0 && n <= text.length).sort((a, b) => a - b)
+
+  const out: ReactNode[] = []
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i]
+    const b = points[i + 1]
+    if (a === caret) out.push(<span key="caret" ref={caretRef} className="caret-mark" />)
+    const classes = ranges.filter((r) => r.start <= a && r.end >= b).map((r) => r.cls)
+    const inFocus = a >= active.start && b <= active.end
+    if (!inFocus) classes.push('dim')
+    // Un « data-r » permet de retrouver la position d'un passage (notes en marge)
+    const tagged = ranges.find((r) => r.tag && r.start === a)
+    out.push(
+      <span key={a} className={classes.join(' ')} data-r={tagged?.tag}>
+        {text.slice(a, b)}
+      </span>,
+    )
+  }
+  if (caret >= text.length) out.push(<span key="caret" ref={caretRef} className="caret-mark" />)
+  // Un dernier caractère pour que le miroir ait la même hauteur que le textarea
+  out.push(<span key="end">{'\n​'}</span>)
+  return out
+}
