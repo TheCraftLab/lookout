@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { DATA_DIR, countUsers, getDb, replaceDbWith } from './db.js'
+import { sendOffsite } from './offsite.js'
 
 export const BACKUP_DIR = path.join(DATA_DIR, 'backups')
 const KEEP = Number(process.env.BACKUPS_KEPT ?? 30)
@@ -23,6 +24,9 @@ export function makeBackup(tag = ''): string {
   // SQLite écrit lui-même le fichier ; les apostrophes sont doublées par prudence.
   getDb().exec(`VACUUM INTO '${path.join(BACKUP_DIR, name).replace(/'/g, "''")}'`)
   prune()
+  // Une copie ailleurs (WebDAV), si l'admin l'a réglée. Sauf les copies
+  // faites juste avant une restauration : elles restent ici.
+  if (!tag) void sendOffsite(path.join(BACKUP_DIR, name))
   return name
 }
 
@@ -69,6 +73,11 @@ export function listBackups() {
     }
     return { name, size: statSync(file).size, createdAt: statSync(file).mtime.toISOString(), users, beforeRestore: name.includes('-avantrestauration') }
   })
+}
+
+export const latestBackup = (): string | null => {
+  const f = listBackupFiles().find((x) => !x.includes('-avantrestauration'))
+  return f ? path.join(BACKUP_DIR, f) : null
 }
 
 export function backupPath(name: string): string | null {

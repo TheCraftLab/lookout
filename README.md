@@ -91,7 +91,7 @@ Language, open registration and accounts are managed from the app (Administratio
 - Administration > Backups: back up now, download a backup, restore one, or restore from a `.db` file. Before restoring, Lookout always backs up the current state.
 - Each writer can export their account (My account > Export) as a `.lookout` file and import it on another Lookout server.
 
-Keep a copy of your backups somewhere else from time to time (NAS, USB drive, another computer).
+- **Copy elsewhere:** each backup can be sent automatically to WebDAV storage (Nextcloud, kDrive, NAS…), or written to a USB disk or a NAS. See [docs/backups.md](docs/backups.md).
 
 ## Run from source
 

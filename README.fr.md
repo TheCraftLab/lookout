@@ -91,7 +91,7 @@ La langue, l'inscription libre et les comptes se règlent dans l'appli (Administ
 - Administration > Sauvegardes : sauvegarder maintenant, télécharger une sauvegarde, en restaurer une, ou restaurer depuis un fichier `.db`. Avant de restaurer, Lookout sauvegarde toujours l'état actuel.
 - Chaque auteur peut exporter son compte (Mon compte > Exporter) en fichier `.lookout` et l'importer sur un autre serveur Lookout.
 
-Range de temps en temps une copie de tes sauvegardes ailleurs (NAS, clé USB, autre ordinateur).
+- **Copie ailleurs :** chaque sauvegarde peut partir automatiquement sur un stockage WebDAV (Nextcloud, kDrive, NAS…), ou s'écrire sur un disque USB ou un NAS. Voir [docs/backups.fr.md](docs/backups.fr.md).
 
 ## Lancer depuis le code
 

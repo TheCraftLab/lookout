@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, type User } from '../lib/api'
 import { forgetCache } from '../lib/storage'
 import { errorText, MIN_PASSWORD } from './AuthScreens'
-import { locale, setLang, t } from '../lib/i18n'
+import { getLang, locale, setLang, t } from '../lib/i18n'
 
 export type AccountView = 'compte' | 'comptes' | 'sauvegardes' | 'installation'
 
@@ -347,7 +347,8 @@ function Backups({ notify }: { notify: (m: string) => void }) {
           </tbody>
         </table>
       </div>
-      <p className="small">{t('Chaque sauvegarde est une copie de la base (fichier .db). Range-la ailleurs de temps en temps : NAS, clé USB, autre ordinateur.')}</p>
+      <p className="small">{t('Chaque sauvegarde est une copie de la base (fichier .db).')}</p>
+      <Offsite notify={notify} />
     </>
   )
 }
@@ -459,6 +460,80 @@ function MailSettings({ notify }: { notify: (m: string) => void }) {
         </button>
       </div>
       {testMsg && <p className="small" role="status">{testMsg}</p>}
+    </section>
+  )
+}
+
+// ---------- Copie des sauvegardes ailleurs (WebDAV) ----------
+
+type OffsiteState = { enabled: boolean; url: string; user: string; passSet: boolean; last: { at: string; ok: boolean; file: string; error: string } | null }
+
+function Offsite({ notify }: { notify: (m: string) => void }) {
+  const [o, setO] = useState<OffsiteState | null>(null)
+  const [pass, setPass] = useState('')
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    api<OffsiteState>('/api/admin/offsite').then(setO, () => {})
+  }, [])
+  if (!o) return null
+  const save = async (patch: Partial<OffsiteState> & { pass?: string }) => {
+    try {
+      setO(await api<OffsiteState>('/api/admin/offsite', 'PATCH', patch))
+      setPass('')
+      notify(t('Enregistré.'))
+    } catch (e) {
+      notify(errorText(e))
+    }
+  }
+  const run = async (path: string, ok: string) => {
+    setMsg(t('Envoi…'))
+    try {
+      const r = await api<{ ok: boolean; error?: string }>(path, 'POST', {})
+      setMsg(r.ok ? ok : t('Échec : {error}', { error: r.error ?? '' }))
+      setO(await api<OffsiteState>('/api/admin/offsite'))
+    } catch (e) {
+      setMsg(errorText(e))
+    }
+  }
+  return (
+    <section className="acctCard" style={{ marginTop: 18 }}>
+      <h3>
+        {t('Copie ailleurs (WebDAV)')} {o.enabled && o.url ? <span className="badge ok">{t('actif')}</span> : <span className="badge">{t('coupé')}</span>}
+      </h3>
+      <p className="small">{t('Après chaque sauvegarde, Lookout en envoie une copie sur un autre stockage : Nextcloud, kDrive, NAS Synology… Si le Pi ou son disque lâche, tes textes restent à l\'abri.')}</p>
+      <div className="formGrid">
+        <label className="field">
+          {t('Adresse WebDAV du dossier')}
+          <input type="url" value={o.url} placeholder="https://cloud.exemple.fr/remote.php/dav/files/toi/Lookout" onChange={(e) => setO({ ...o, url: e.target.value })} onKeyDown={stop} />
+        </label>
+        <label className="field">
+          {t('Identifiant')}
+          <input value={o.user} onChange={(e) => setO({ ...o, user: e.target.value })} onKeyDown={stop} />
+        </label>
+        <label className="field">
+          {t('Mot de passe (d\'application, de préférence)')}
+          <input type="password" autoComplete="new-password" value={pass} placeholder={o.passSet ? t('(inchangé)') : ''} onChange={(e) => setPass(e.target.value)} onKeyDown={stop} />
+        </label>
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={o.enabled} onChange={(e) => setO({ ...o, enabled: e.target.checked })} /> {t('Envoyer chaque sauvegarde sur ce stockage')}
+      </label>
+      <div className="btnRow">
+        <button className="chip primary" onClick={() => void save({ enabled: o.enabled, url: o.url, user: o.user, pass })}>{t('Enregistrer')}</button>
+        <button className="chip" disabled={!o.url} onClick={() => void run('/api/admin/offsite/test', t('Essai réussi : un fichier lookout-test.txt est dans le dossier.'))}>{t('Tester')}</button>
+        <button className="chip" disabled={!o.enabled || !o.url} onClick={() => void run('/api/admin/offsite/send', t('Dernière sauvegarde envoyée.'))}>{t('Envoyer la dernière sauvegarde')}</button>
+      </div>
+      {msg && <p className="small" role="status">{msg}</p>}
+      {o.last && (
+        <p className={`small ${o.last.ok ? 'ok' : 'err'}`}>
+          {o.last.ok
+            ? t('Dernier envoi : {file}, {date}.', { file: o.last.file, date: fmtDate(o.last.at) })
+            : t('Dernier envoi raté ({date}) : {error}', { date: fmtDate(o.last.at), error: o.last.error })}
+        </p>
+      )}
+      <p className="small">{t('Pas de WebDAV ? Tu peux aussi brancher un disque USB ou un dossier de NAS sur /data/backups : voir le guide.')}{' '}
+        <a href={`https://github.com/TheCraftLab/lookout/blob/main/docs/backups${getLang() === 'en' ? '' : '.fr'}.md`} target="_blank" rel="noreferrer">{t('Guide des sauvegardes')}</a>
+      </p>
     </section>
   )
 }

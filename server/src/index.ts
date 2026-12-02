@@ -17,7 +17,8 @@ import {
 import { EXPORT_FORMAT, countLibraryWords, extractLibrary, mergeImport, readLibrary, writeLibrary } from './library.js'
 import * as media from './media.js'
 import { mailEnabled, registerRecovery, validEmail } from './recovery.js'
-import { backupPath, listBackups, makeBackup, restoreFrom, restoreFromUpload, saveAccountCopy, scheduleBackups } from './backups.js'
+import { registerOffsite } from './offsite.js'
+import { backupPath, latestBackup, listBackups, makeBackup, restoreFrom, restoreFromUpload, saveAccountCopy, scheduleBackups } from './backups.js'
 
 // ---------- Réglages (variables d'environnement) ----------
 const PORT = Number(process.env.PORT ?? 8090)
@@ -390,6 +391,8 @@ app.patch('/api/admin/settings', requireAdmin, (req, res) => {
 app.get('/api/admin/backups', requireAdmin, (_req, res) => {
   res.json({ backups: listBackups() })
 })
+
+registerOffsite(app, latestBackup)
 
 app.post('/api/admin/backups', requireAdmin, (_req, res) => {
   res.json({ name: makeBackup() })

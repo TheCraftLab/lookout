@@ -6,6 +6,7 @@ import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:net'
+import { createServer as createHttp } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -243,6 +244,39 @@ describe('versions et sons sur le serveur', () => {
   })
 })
 
+describe('copie des sauvegardes sur WebDAV', () => {
+  test('chaque sauvegarde part sur le stockage WebDAV', async () => {
+    const got = []
+    const dav = createHttp((req, res) => {
+      const chunks = []
+      req.on('data', (c) => chunks.push(c))
+      req.on('end', () => {
+        got.push({ method: req.method, url: req.url, auth: req.headers.authorization, size: Buffer.concat(chunks).length })
+        res.statusCode = req.method === 'MKCOL' ? 405 : 201
+        res.end()
+      })
+    })
+    await new Promise((r) => dav.listen(0, '127.0.0.1', r))
+    const url = `http://127.0.0.1:${dav.address().port}/Lookout`
+    const bad = await admin('/api/admin/offsite', { method: 'PATCH', body: { url: 'ftp://nope' } })
+    assert.equal(bad.data.error, 'bad_url')
+    const saved = await admin('/api/admin/offsite', { method: 'PATCH', body: { url, user: 'moi', pass: 'secret', enabled: true } })
+    assert.equal(saved.data.passSet, true)
+    assert.equal(saved.data.pass, undefined) // le mot de passe ne repart jamais
+    assert.equal((await admin('/api/admin/offsite/test', { method: 'POST', body: {} })).data.ok, true)
+    const b = await admin('/api/admin/backups', { method: 'POST', body: {} })
+    // L'envoi se fait juste après la sauvegarde : on attend un peu.
+    for (let i = 0; i < 50 && !got.some((g) => g.url.includes(b.data.name)); i++) await new Promise((r) => setTimeout(r, 50))
+    const put = got.find((g) => g.method === 'PUT' && g.url.includes(b.data.name))
+    assert.ok(put, 'sauvegarde envoyée')
+    assert.ok(put.size > 1000)
+    assert.equal(put.auth, 'Basic ' + Buffer.from('moi:secret').toString('base64'))
+    assert.equal((await admin('/api/admin/offsite')).data.last.ok, true)
+    await admin('/api/admin/offsite', { method: 'PATCH', body: { enabled: false } })
+    dav.close()
+  })
+})
+
 describe('export et sauvegardes', () => {
   test('exporte le compte en fichier .lookout', async () => {
     const r = await admin('/api/me/export', { raw: true })
@@ -263,7 +297,7 @@ describe('export et sauvegardes', () => {
   test('fait une sauvegarde et la restaure', async () => {
     const made = await admin('/api/admin/backups', { method: 'POST' })
     assert.match(made.data.name, /^lookout-.*\.db$/)
-    assert.equal((await admin('/api/admin/backups')).data.backups.length, 1)
+    assert.ok((await admin('/api/admin/backups')).data.backups.some((b) => b.name === made.data.name))
     const restored = await admin(`/api/admin/backups/${made.data.name}/restore`, { method: 'POST' })
     assert.equal(restored.data.ok, true)
     // L'admin reste connecté, et ses textes sont là.

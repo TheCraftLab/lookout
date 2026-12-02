@@ -50,6 +50,9 @@ Pour un nouveau texte, écris-le en français dans `t()`, puis ajoute sa ligne d
 | `library.ts` | Les textes de chaque compte, export et import |
 | `media.ts` | Historique des versions et fichiers audio de chaque compte |
 | `backups.ts` | Sauvegardes de nuit, téléchargement, restauration |
+| `offsite.ts` | Copie des sauvegardes sur un stockage WebDAV |
+| `recovery.ts` | Mot de passe oublié : e-mail (SMTP) et lien |
+| `reset.ts` | Commande de secours `lookout-reset` |
 
 ## L'API
 
