@@ -2,9 +2,16 @@
 
 All notable changes to Lookout. / Les changements de Lookout.
 
-## Unreleased / À venir (beta: image `edge`)
+## 1.3.0
 
+### English
+
+**New**
 - **Writing exercises**: a new "Exercises" section in the sidebar. "+ New exercise" asks for a brief (premise, constraints, word goal, deadline, what to work on) and creates the project. While you write, the brief is pinned above the text, with constraints to tick and the pace needed to finish on time; click its title to fold it to one line.
+
+### Français
+
+**Nouveautés**
 - **Exercices d'écriture** : une nouvelle partie « Exercices » dans la colonne de gauche. « + Nouvel exercice » demande un énoncé (point de départ, contraintes, objectif de mots, date limite, ce qu'on veut travailler) et crée le projet. Pendant l'écriture, l'énoncé est épinglé au-dessus du texte, avec les contraintes à cocher et le rythme pour finir à temps ; un clic sur son titre le replie en une ligne.
 
 ## 1.2.0

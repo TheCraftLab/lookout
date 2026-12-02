@@ -623,4 +623,6 @@ export const EN: Record<string, string> = {
   "+ Nouvel exercice": "+ New exercise",
   "date passée": "past due",
   "J-{n}": "{n} d left",
+  "Exercices d'écriture : une partie « Exercices » dans la colonne de gauche, et « + Nouvel exercice » pour noter un énoncé.": "Writing exercises: an “Exercises” section in the sidebar, and “+ New exercise” to write down a brief.",
+  "Pendant que tu écris, l'énoncé reste au-dessus du texte : contraintes à cocher, objectif, jours restants. Un clic sur son titre le replie.": "While you write, the brief stays above the text: constraints to tick, goal, days left. Click its title to fold it.",
 }

@@ -6,6 +6,10 @@
 import { t } from '../lib/i18n'
 
 const NEWS: Record<string, () => string[]> = {
+  '1.3.0': () => [
+    t('Exercices d\'écriture : une partie « Exercices » dans la colonne de gauche, et « + Nouvel exercice » pour noter un énoncé.'),
+    t('Pendant que tu écris, l\'énoncé reste au-dessus du texte : contraintes à cocher, objectif, jours restants. Un clic sur son titre le replie.'),
+  ],
   '1.2.0': () => [
     t('Une barre du haut plus calme : les vues en onglets, les panneaux d\'écriture en icônes, le reste dans le menu « ⋯ ».'),
     t('Ctrl+P ouvre la palette de commandes : tape ce que tu veux faire, Entrée lance.'),
