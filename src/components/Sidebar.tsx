@@ -8,6 +8,7 @@ import type { EntryType } from '../types'
 import type { View } from '../App'
 import { locale, t } from '../lib/i18n'
 import { CloseProjectDialog } from './CloseProjectDialog'
+import type { MyShare, SharedWithMe } from '../lib/shares'
 
 type Props = {
   api: LibraryApi
@@ -15,9 +16,14 @@ type Props = {
   univType: EntryType
   onOpenUniverse: (t: EntryType) => void
   onWrite: () => void
+  shares: MyShare[] // les projets que je partage
+  withMe: SharedWithMe[] // les projets qu'on partage avec moi
+  openShared: string | null // « ownerId/projectId » du projet partagé ouvert
+  onShare: () => void
+  onOpenShared: (s: SharedWithMe) => void
 }
 
-export function Sidebar({ api, view, univType, onOpenUniverse, onWrite }: Props) {
+export function Sidebar({ api, view, univType, onOpenUniverse, onWrite, shares, withMe, openShared, onShare, onOpenShared }: Props) {
   const { lib, project, chapter } = api
   const [editing, setEditing] = useState<string | null>(null) // id en cours de renommage
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -37,7 +43,10 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite }: Props)
           {project.name}
         </p>
       )}
-      <p className="meta">{projectWords.toLocaleString(locale())} {t('mots')}</p>
+      <p className="meta">
+        {projectWords.toLocaleString(locale())} {t('mots')} ·{' '}
+        <button className="linkBtn" onClick={onShare}>{shares.some((s) => s.projectId === project.id) ? t('Partagé') : t('Partager')}</button>
+      </p>
 
       <h3>{t('Chapitres')}</h3>
       <ul className="chapters">
@@ -74,7 +83,10 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite }: Props)
         {lib.projects.filter((p) => !p.archived).map((p) => (
           <li key={p.id} className={`withClose${p.id === project.id ? ' on' : ''}`}>
             <button className="chap" onClick={() => { api.selectProject(p.id); onWrite() }}>
-              <span>{p.name}</span>
+              <span>
+                {p.name}
+                {shares.some((s) => s.projectId === p.id) && <span className="sharedIcon" title={t('Projet partagé')}>⇄</span>}
+              </span>
               <span className="n">{p.chapters.length} {t('chap.')}</span>
             </button>
             <button className="closeX" onClick={() => setClosing(p.id)} aria-label={t('Fermer le projet {name}', { name: p.name })} title={t('Archiver ou supprimer')}>×</button>
@@ -109,6 +121,22 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite }: Props)
           onDelete={() => { api.deleteProject(closingProject.id); setClosing(null) }}
           onCancel={() => setClosing(null)}
         />
+      )}
+
+      {withMe.length > 0 && (
+        <>
+          <h3>{t('Partagés avec moi')}</h3>
+          <ul className="chapters">
+            {withMe.map((s) => (
+              <li key={`${s.ownerId}/${s.projectId}`} className={view === 'partage' && openShared === `${s.ownerId}/${s.projectId}` ? 'on' : ''}>
+                <button className="chap" onClick={() => onOpenShared(s)} title={s.mode === 'write' ? t('lecture et écriture') : t('lecture seule')}>
+                  <span>{s.name}</span>
+                  <span className="n">{s.ownerName}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       <h3 data-tour="univers">{t('Univers :')} {api.universe.name}</h3>

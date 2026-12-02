@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { MEDIA_SCHEMA } from './media.js'
+import { SHARES_SCHEMA } from './shares.js'
 
 export const DATA_DIR = process.env.DATA_DIR ?? path.resolve('data')
 export const DB_FILE = path.join(DATA_DIR, 'lookout.db')
@@ -69,6 +70,7 @@ export function openDb() {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;')
   db.exec(SCHEMA)
   db.exec(MEDIA_SCHEMA)
+  db.exec(SHARES_SCHEMA)
   // Colonnes ajoutées après la 1.0 : on les crée si la base est plus ancienne.
   const cols = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name)
   if (!cols.includes('email')) db.exec("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")

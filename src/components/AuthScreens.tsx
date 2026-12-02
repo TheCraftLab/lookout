@@ -28,6 +28,10 @@ export function errorText(e: unknown): string {
     offsite_failed: t('L\'envoi a échoué : {detail}', { detail: String(e.data.detail ?? '') }),
     mail_off: t('L\'envoi d\'e-mails n\'est pas réglé sur cette installation.'),
     no_email: t('Ajoute d\'abord ton adresse e-mail dans Mon compte.'),
+    read_only: t('Ce projet t\'est partagé en lecture seule.'),
+    not_found: t('Ce projet n\'est plus partagé avec toi.'),
+    bad_target: t('Choisis un autre compte que le tien.'),
+    locked: t('{name} écrit dans ce chapitre en ce moment.', { name: String(e.data.holder ?? '?') }),
     send_failed: t('L\'e-mail n\'est pas parti : {detail}', { detail: String(e.data.detail ?? '') }),
   }
   return m[e.code] ?? t('Erreur du serveur ({code}).', { code: e.code })

@@ -277,6 +277,58 @@ describe('copie des sauvegardes sur WebDAV', () => {
   })
 })
 
+describe('partage entre comptes', () => {
+  let adminId = 0
+  test("l'annuaire liste les autres comptes", async () => {
+    adminId = (await admin('/api/me')).data.user.id
+    const r = await admin('/api/users/directory')
+    assert.deepEqual(r.data.users.map((u) => u.login), ['lea'])
+  })
+  test('on ne partage pas un projet qui n\'existe pas', async () => {
+    const r = await admin('/api/shares', { method: 'POST', body: { projectId: 'inconnu', targetId: leaId, mode: 'read' } })
+    assert.equal(r.status, 404)
+  })
+  test('en lecture seule, Léa lit mais ne peut pas écrire', async () => {
+    assert.equal((await admin('/api/shares', { method: 'POST', body: { projectId: 'p1', targetId: leaId, mode: 'read' } })).status, 200)
+    const list = await lea('/api/shared')
+    assert.equal(list.data.shared[0].name, 'Roman')
+    assert.equal(list.data.shared[0].ownerName, 'Camille')
+    const p = await lea(`/api/shared/${adminId}/p1`)
+    assert.equal(p.data.mode, 'read')
+    assert.equal(p.data.project.chapters[0].id, 'c1')
+    const w = await lea(`/api/shared/${adminId}/p1/chapters/c1`, { method: 'PUT', body: { content: 'Essai' } })
+    assert.equal(w.status, 403)
+  })
+  test('en écriture, le texte de Léa arrive chez Camille', async () => {
+    await admin('/api/shares', { method: 'POST', body: { projectId: 'p1', targetId: leaId, mode: 'write' } })
+    const before = (await admin('/api/library')).data.revision
+    const lock = await lea('/api/locks', { method: 'POST', body: { ownerId: adminId, projectId: 'p1', chapterId: 'c1' } })
+    assert.equal(lock.data.ok, true)
+    const w = await lea(`/api/shared/${adminId}/p1/chapters/c1`, { method: 'PUT', body: { content: 'Écrit par Léa' } })
+    assert.equal(w.status, 200)
+    const lib = (await admin('/api/library')).data
+    assert.equal(lib.revision, before + 1)
+    assert.equal(lib.library.projects[0].chapters[0].content, 'Écrit par Léa')
+  })
+  test('un chapitre ouvert par l\'un est verrouillé pour l\'autre', async () => {
+    const r = await admin('/api/locks', { method: 'POST', body: { ownerId: adminId, projectId: 'p1', chapterId: 'c1' } })
+    assert.equal(r.data.ok, false)
+    assert.equal(r.data.holder, 'Léa')
+    await lea('/api/locks/release', { method: 'POST', body: { ownerId: adminId, projectId: 'p1', chapterId: 'c1' } })
+    assert.equal((await admin('/api/locks', { method: 'POST', body: { ownerId: adminId, projectId: 'p1', chapterId: 'c1' } })).data.ok, true)
+    const w = await lea(`/api/shared/${adminId}/p1/chapters/c1`, { method: 'PUT', body: { content: 'Trop tard' } })
+    assert.equal(w.status, 423)
+    assert.equal(w.data.holder, 'Camille')
+    await admin('/api/locks/release', { method: 'POST', body: { ownerId: adminId, projectId: 'p1', chapterId: 'c1' } })
+  })
+  test('après l\'arrêt du partage, Léa ne voit plus rien', async () => {
+    assert.equal((await admin('/api/shares')).data.shares[0].mode, 'write')
+    await admin(`/api/shares/p1/${leaId}`, { method: 'DELETE' })
+    assert.deepEqual((await lea('/api/shared')).data.shared, [])
+    assert.equal((await lea(`/api/shared/${adminId}/p1`)).status, 404)
+  })
+})
+
 describe('export et sauvegardes', () => {
   test('exporte le compte en fichier .lookout', async () => {
     const r = await admin('/api/me/export', { raw: true })

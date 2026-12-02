@@ -30,12 +30,13 @@ type Props = {
   // Créer une fiche depuis « @ » quand le nom tapé n'existe pas encore
   creatable?: { type: string; label: string; color: string }[]
   onCreateEntry?: (type: string, name: string) => void
+  readOnly?: boolean // chapitre partagé en lecture, ou verrouillé par quelqu'un d'autre
 }
 
 // Une fiche proposée après « @ ». « create » : la ligne « + Créer … ».
 export type Mention = { id: string; name: string; hint: string; color: string; search: string; create?: string }
 
-export function Editor({ content, focus, typewriter, onChange, onTyping, extraRanges, noDim, onCtrlClick, onSelectionChange, selectRequest, sheetRef, children, mentions, creatable, onCreateEntry }: Props) {
+export function Editor({ content, focus, typewriter, onChange, onTyping, extraRanges, noDim, onCtrlClick, onSelectionChange, selectRequest, sheetRef, children, mentions, creatable, onCreateEntry, readOnly }: Props) {
   const [caret, setCaret] = useState(content.length)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const caretRef = useRef<HTMLSpanElement>(null)
@@ -124,6 +125,7 @@ export function Editor({ content, focus, typewriter, onChange, onTyping, extraRa
           ref={inputRef}
           className="input"
           value={content}
+          readOnly={readOnly}
           spellCheck
           autoFocus
           aria-label={t('Texte du chapitre')}

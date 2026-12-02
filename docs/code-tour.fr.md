@@ -31,6 +31,7 @@ Le code de Lookout est commenté en français, pour qu'on puisse l'apprendre en 
 | `lib/sounds.ts`, `lib/ambience.ts` | Fond sonore : tes fichiers audio et les liens YouTube |
 | `hooks/useSession.ts` | Minuteur de séance et objectif de mots |
 | `components/Panels.tsx` | Panneaux Exporter, Importer, Versions, Minuteur, Réglages |
+| `lib/shares.ts`, `hooks/useChapterLock.ts`, `components/ShareDialog.tsx`, `components/SharedPage.tsx` | Partage d'un projet avec un autre compte, et verrou du chapitre où quelqu'un écrit |
 | `lib/i18n.ts`, `lib/en.ts` | Français et anglais : `t('texte en français')` affiche la traduction anglaise si le compte est en anglais |
 | `index.css` | Le style |
 
@@ -53,6 +54,7 @@ Pour un nouveau texte, écris-le en français dans `t()`, puis ajoute sa ligne d
 | `offsite.ts` | Copie des sauvegardes sur un stockage WebDAV |
 | `recovery.ts` | Mot de passe oublié : e-mail (SMTP) et lien |
 | `reset.ts` | Commande de secours `lookout-reset` |
+| `shares.ts` | Partage de projets entre comptes et verrous de chapitre |
 
 ## L'API
 
@@ -69,6 +71,8 @@ Pour un nouveau texte, écris-le en français dans `t()`, puis ajoute sa ligne d
 | `/api/admin/users` | Lister, créer, changer le rôle, réinitialiser, supprimer des comptes |
 | `/api/admin/settings` | Langue par défaut, inscription libre |
 | `/api/admin/backups` | Lister, créer, télécharger, restaurer des sauvegardes |
+| `/api/shares`, `/api/shared` | Mes partages ; les projets partagés avec moi (lire, écrire un chapitre) |
+| `POST /api/locks`, `POST /api/locks/release` | Prendre, regarder (`peek`) ou rendre le verrou d'un chapitre partagé |
 
 ## Les tests
 

@@ -219,3 +219,36 @@ test('fermer un projet : archiver, rouvrir, puis supprimer', async ({ page }) =>
   await expect(page.locator('.side')).not.toContainText('Essai')
   await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).not.toContain('"name":"Essai"')
 })
+
+test('partager un projet en écriture avec un autre compte', async ({ page, browser }) => {
+  await login(page)
+  const projectName = await page.locator('.proj').innerText()
+  // Camille partage son projet avec Léa, en lecture et écriture
+  await page.click('.side .linkBtn')
+  await page.selectOption('.shareAdd select >> nth=0', { label: 'Léa (lea)' })
+  await page.selectOption('.shareAdd select >> nth=1', 'write')
+  await page.locator('.dialog').getByRole('button', { name: 'Partager', exact: true }).click()
+  await expect(page.locator('.shareList')).toContainText('Léa')
+  await page.click('.dialog >> text=Fermer')
+  await expect(page.locator('.side .linkBtn')).toHaveText('Partagé')
+
+  // Léa le voit dans « Partagés avec moi » et y écrit
+  const lea = await (await browser.newContext()).newPage()
+  await login(lea, 'lea', 'motdepassedelea')
+  if (await lea.locator('.tourCard').isVisible()) await lea.click('.tourCard >> text=Passer')
+  await expect(lea.locator('.side')).toContainText('Partagés avec moi')
+  await lea.getByRole("button", { name: `${projectName} Camille` }).click()
+  const text = lea.locator('.sharedPage textarea')
+  await expect(text).toHaveValue(/Elias monta au phare\./)
+  await text.click()
+  await lea.keyboard.press('Control+End')
+  await lea.keyboard.type(' Léa ajoute une phrase.')
+  await expect(lea.locator('.sharedBar')).toContainText('Tes modifications partent chez Camille', { timeout: 10_000 })
+  await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).toContain('Léa ajoute une phrase.')
+
+  // Pendant que Léa écrit, le chapitre est en lecture seule pour Camille
+  await page.reload()
+  await expect(page.locator('.lockBar')).toContainText('Léa écrit dans ce chapitre')
+  await expect(page.locator('.body textarea')).toHaveAttribute('readonly', '')
+  await expect(page.locator('.body textarea')).toHaveValue(/Léa ajoute une phrase\./)
+})

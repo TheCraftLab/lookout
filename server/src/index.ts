@@ -18,6 +18,7 @@ import { EXPORT_FORMAT, countLibraryWords, extractLibrary, mergeImport, readLibr
 import * as media from './media.js'
 import { mailEnabled, registerRecovery, validEmail } from './recovery.js'
 import { registerOffsite } from './offsite.js'
+import { registerShares } from './shares.js'
 import { backupPath, latestBackup, listBackups, makeBackup, restoreFrom, restoreFromUpload, saveAccountCopy, scheduleBackups } from './backups.js'
 
 // ---------- Réglages (variables d'environnement) ----------
@@ -394,6 +395,7 @@ app.get('/api/admin/backups', requireAdmin, (_req, res) => {
 })
 
 registerOffsite(app, latestBackup)
+registerShares(app)
 
 app.post('/api/admin/backups', requireAdmin, (_req, res) => {
   res.json({ name: makeBackup() })

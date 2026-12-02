@@ -33,11 +33,15 @@ import { flushLocalSounds, getSound, insideClaude, youtubeEmbed } from './lib/so
 import { locale, t } from './lib/i18n'
 import { applyTheme } from './lib/theme'
 import { Tour } from './components/Tour'
+import { ShareDialog } from './components/ShareDialog'
+import { SharedPage } from './components/SharedPage'
+import { myShares, sharedWithMe, type MyShare, type SharedWithMe } from './lib/shares'
+import { useChapterLock } from './hooks/useChapterLock'
 
 const SNAPSHOT_EVERY_MS = 5 * 60 * 1000 // une version automatique toutes les 5 minutes
 
 // Les grands écrans de l'appli
-export type View = 'write' | 'plan' | 'univers' | 'frise' | 'compte'
+export type View = 'write' | 'plan' | 'univers' | 'frise' | 'compte' | 'partage'
 // Le panneau à droite du texte
 type Side = 'fiches' | 'chercher' | 'notes' | 'relecture' | null
 
@@ -60,6 +64,21 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   const [menuOpen, setMenuOpen] = useState(false)
   // Petit écran : la colonne de gauche et les outils s'ouvrent à la demande.
   const [sideOpen, setSideOpen] = useState(false)
+
+  // Partage entre comptes
+  const [shares, setShares] = useState<MyShare[]>([])
+  const [withMe, setWithMe] = useState<SharedWithMe[]>([])
+  const [shareOpen, setShareOpen] = useState(false)
+  const [openShared, setOpenShared] = useState<string | null>(null) // « ownerId/projectId »
+  const loadShares = useCallback(() => {
+    myShares().then(setShares, () => {})
+    sharedWithMe().then(setWithMe, () => {})
+  }, [])
+  useEffect(() => {
+    loadShares()
+    const id = setInterval(loadShares, 60_000) // un nouveau partage apparaît sans recharger
+    return () => clearInterval(id)
+  }, [loadShares])
   const [toolsOpen, setToolsOpen] = useState(false)
   const [logoutWarn, setLogoutWarn] = useState(false)
   // Le tutoriel s'ouvre tout seul la première fois, sur chaque compte.
@@ -96,6 +115,20 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   // ---- Écrans et univers ----
   const [view, setView] = useState<View>('write')
   const [univType, setUnivType] = useState<EntryType>('personnage')
+
+  // Mon projet est partagé en écriture : quand j'écris, je prends le verrou du
+  // chapitre. Si quelqu'un d'autre y écrit, il passe en lecture seule pour moi,
+  // et je récupère ses modifications toutes les 15 s.
+  const sharedForWrite = shares.some((s) => s.projectId === api.project.id && s.mode === 'write')
+  const { holder, typing: lockTyping } = useChapterLock(
+    view === 'write' && sharedForWrite ? { ownerId: user.id, projectId: api.project.id, chapterId: api.chapter.id } : null,
+  )
+  const { pullNow } = sync
+  useEffect(() => {
+    if (!sharedForWrite) return
+    const id = setInterval(() => void pullNow(), 15_000)
+    return () => clearInterval(id)
+  }, [sharedForWrite, pullNow])
   const [univSelected, setUnivSelected] = useState<string | null>(null)
   const [side, setSide] = useState<Side>(null)
   const [search, setSearch] = useState<SearchState>(EMPTY_SEARCH)
@@ -312,6 +345,11 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         univType={univType}
         onOpenUniverse={(ty) => { openUniverse(ty); setSideOpen(false) }}
         onWrite={() => { setView('write'); setSideOpen(false) }}
+        shares={shares}
+        withMe={withMe}
+        openShared={openShared}
+        onShare={() => setShareOpen(true)}
+        onOpenShared={(s) => { setOpenShared(`${s.ownerId}/${s.projectId}`); setView('partage'); setSideOpen(false) }}
       />
       {sideOpen && <div className="sideShade" onClick={() => setSideOpen(false)} />}
       <main className="main">
@@ -378,12 +416,21 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         {view === 'write' && (
           <div className={`body${side ? ' withDrawer' : ''}`}>
             {/* key : quand on change de chapitre (ou qu'on restaure), l'éditeur repart de zéro */}
+            {holder && (
+              <p className="sharedBar ro lockBar" role="status">
+                {t('{name} écrit dans ce chapitre en ce moment : il est en lecture seule pour toi.', { name: holder })}
+              </p>
+            )}
             <Editor
-              key={api.chapter.id}
+              key={api.chapter.id + (holder ? ':ro' : '')}
+              readOnly={Boolean(holder)}
               content={api.chapter.content}
               focus={settings.focus}
               typewriter={settings.typewriter}
-              onChange={api.updateContent}
+              onChange={(v) => {
+                if (sharedForWrite) lockTyping()
+                api.updateContent(v)
+              }}
               onTyping={() => {
                 enterZen()
                 setPanel(null)
@@ -476,6 +523,16 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
             notify={notify}
           />
         )}
+        {view === 'partage' && openShared && (
+          <SharedPage
+            key={openShared}
+            ownerId={Number(openShared.split('/')[0])}
+            projectId={openShared.slice(openShared.indexOf('/') + 1)}
+            focus={settings.focus}
+            typewriter={settings.typewriter}
+            onTyping={() => { enterZen(); setPanel(null) }}
+          />
+        )}
         {view === 'univers' && (
           <UniversePage
             api={api}
@@ -506,6 +563,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         {panel === 'session' && <SessionPanel api={api} session={session} />}
         {panel === 'settings' && <SettingsPanel api={api} />}
       </main>
+      {shareOpen && <ShareDialog project={api.project} onClose={() => setShareOpen(false)} onChanged={loadShares} />}
       {tourOpen && <Tour admin={user.role === 'admin'} onClose={closeTour} />}
       {ideasOpen && <IdeasOverlay api={api} onClose={() => setIdeasOpen(false)} onDone={notify} />}
       {toast && <div className="toast" role="status">{toast}</div>}
