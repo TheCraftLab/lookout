@@ -116,7 +116,7 @@ export function Editor({ content, focus, typewriter, onChange, onTyping, extraRa
 
   return (
     <div className={`scroller${typewriter ? ' typewriter' : ''}`} ref={scrollerRef}>
-      <div className="sheet" ref={sheetRef}>
+      <div className="sheet" ref={sheetRef} data-tour="sheet">
         <div className="mirror" aria-hidden="true">
           {nodes}
         </div>

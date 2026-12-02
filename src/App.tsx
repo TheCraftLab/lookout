@@ -32,6 +32,7 @@ import { playFile, setVolume, stopAmbience } from './lib/ambience'
 import { flushLocalSounds, getSound, insideClaude, youtubeEmbed } from './lib/sounds'
 import { locale, t } from './lib/i18n'
 import { applyTheme } from './lib/theme'
+import { Tour } from './components/Tour'
 
 const SNAPSHOT_EVERY_MS = 5 * 60 * 1000 // une version automatique toutes les 5 minutes
 
@@ -58,6 +59,13 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   const [acctPage, setAcctPage] = useState<AccountView>('compte')
   const [menuOpen, setMenuOpen] = useState(false)
   const [logoutWarn, setLogoutWarn] = useState(false)
+  // Le tutoriel s'ouvre tout seul la première fois, sur chaque compte.
+  const [tourOpen, setTourOpen] = useState(!user.tourDone)
+  const closeTour = () => {
+    setTourOpen(false)
+    if (!user.tourDone)
+      void api_<{ user: User }>('/api/me', 'PATCH', { tourDone: true }).then((r) => onUserChange(r.user), () => {})
+  }
   const logout = async () => {
     try {
       await api_('/api/logout', 'POST', {})
@@ -298,10 +306,10 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
       <Sidebar api={api} view={view} univType={univType} onOpenUniverse={openUniverse} onWrite={() => setView('write')} />
       <main className="main">
         <header className="top">
-          <SaveLabel status={sync.status} at={sync.syncedAt} pending={api.saveState === 'pending'} />
+          <span data-tour="save"><SaveLabel status={sync.status} at={sync.syncedAt} pending={api.saveState === 'pending'} /></span>
           <nav className="tools">
             <button aria-pressed={view === 'write'} onClick={() => setView('write')}>{t('Écrire')}</button>
-            <button aria-pressed={view === 'plan'} onClick={() => setView('plan')}>{t('Plan')}</button>
+            <button aria-pressed={view === 'plan'} onClick={() => setView('plan')} data-tour="plan">{t('Plan')}</button>
             <button aria-pressed={view === 'univers'} onClick={() => setView('univers')}>{t('Univers')}</button>
             <button aria-pressed={view === 'frise'} onClick={() => setView('frise')}>{t('Chronologie')}</button>
             {view === 'write' && (
@@ -309,7 +317,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
                 <span className="sep" />
                 <button aria-pressed={side === 'fiches'} onClick={() => setSide((s) => (s === 'fiches' ? null : 'fiches'))}>{t('Fiches')}</button>
                 <button aria-pressed={side === 'chercher'} onClick={() => setSide((s) => (s === 'chercher' ? null : 'chercher'))} title="Ctrl+F">{t('Chercher')}</button>
-                <button aria-pressed={side === 'notes'} onClick={() => setSide((s) => (s === 'notes' ? null : 'notes'))} title={t('Ctrl+M sur un passage sélectionné')}>
+                <button data-tour="notes" aria-pressed={side === 'notes'} onClick={() => setSide((s) => (s === 'notes' ? null : 'notes'))} title={t('Ctrl+M sur un passage sélectionné')}>
                   {t('Notes')}{api.chapter.notes.length > 0 ? ` (${api.chapter.notes.length})` : ''}
                 </button>
                 <button aria-pressed={side === 'relecture'} onClick={() => setSide((s) => (s === 'relecture' ? null : 'relecture'))}>{t('Relecture')}</button>
@@ -324,7 +332,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
             <button aria-pressed={panel === 'settings'} onClick={() => toggle('settings')}>{t('Réglages')}</button>
             <button onClick={toggleFullscreen}>{isFull ? t('Quitter le plein écran') : t('Plein écran')}</button>
             <span className="userMenu">
-              <button className="me" aria-expanded={menuOpen} onClick={() => { setMenuOpen((o) => !o); setLogoutWarn(false) }}>
+              <button className="me" data-tour="me" aria-expanded={menuOpen} onClick={() => { setMenuOpen((o) => !o); setLogoutWarn(false) }}>
                 <span className="avatar">{(user.name[0] ?? '?').toUpperCase()}</span>
                 {user.name} ▾
               </button>
@@ -332,6 +340,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
                 <div className="menu" role="menu">
                   <div className="menuHead"><b>{user.name}</b><span className="small">{user.role === 'admin' ? t('Administrateur') : t('Auteur')}</span></div>
                   <button role="menuitem" onClick={() => openAccount('compte')}>{t('Mon compte')}</button>
+                  <button role="menuitem" onClick={() => { setMenuOpen(false); setView('write'); setTourOpen(true) }}>{t('Revoir le tutoriel')}</button>
                   {user.role === 'admin' && <button role="menuitem" onClick={() => openAccount('comptes')}>{t('Administration')}</button>}
                   {logoutWarn ? (
                     <>
@@ -478,6 +487,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         {panel === 'session' && <SessionPanel api={api} session={session} />}
         {panel === 'settings' && <SettingsPanel api={api} />}
       </main>
+      {tourOpen && <Tour admin={user.role === 'admin'} onClose={closeTour} />}
       {ideasOpen && <IdeasOverlay api={api} onClose={() => setIdeasOpen(false)} onDone={notify} />}
       {toast && <div className="toast" role="status">{toast}</div>}
       {/* Lecteur YouTube : seulement pendant la séance, hors claude.ai */}

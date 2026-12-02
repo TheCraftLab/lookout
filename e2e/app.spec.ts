@@ -20,6 +20,15 @@ test('premier lancement : création du compte admin', async ({ page }) => {
   await page.fill('#s-pass', 'motdepasse123')
   await page.click('.bigBtn')
   await expect(page.locator('textarea')).toBeVisible()
+  // Le tutoriel s'ouvre la première fois
+  await expect(page.locator('.tourCard')).toContainText('Bienvenue dans Lookout')
+  await page.click('.tourCard >> text=Suivant')
+  await expect(page.locator('.tourCard')).toContainText('Le focus')
+  await expect(page.locator('.tourHole')).toBeVisible()
+  await page.click('.tourCard >> text=Passer')
+  await expect(page.locator('.tour')).toHaveCount(0)
+  // … et pas la fois suivante
+  await expect.poll(async () => (await (await page.request.get('/api/me')).json()).user.tourDone).toBe(true)
 })
 
 test('écrire : le texte part sur le serveur et revient sur un autre appareil', async ({ page, browser }) => {

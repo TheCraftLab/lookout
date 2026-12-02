@@ -174,7 +174,8 @@ app.patch('/api/me', requireUser, (req, res) => {
     email = req.body.email.trim().toLowerCase()
     if (email && !validEmail(email)) return bad(res, 'bad_email')
   }
-  getDb().prepare('UPDATE users SET name = ?, lang = ?, email = ? WHERE id = ?').run(name, lang, email, u.id)
+  const tourDone = typeof req.body?.tourDone === 'boolean' ? (req.body.tourDone ? 1 : 0) : u.tour_done
+  getDb().prepare('UPDATE users SET name = ?, lang = ?, email = ?, tour_done = ? WHERE id = ?').run(name, lang, email, tourDone, u.id)
   res.json({ user: publicUser(userById(u.id)!) })
 })
 

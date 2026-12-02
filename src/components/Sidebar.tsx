@@ -29,7 +29,7 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite }: Props)
   const projectWords = project.chapters.reduce((s, c) => s + countWords(c.content), 0)
 
   return (
-    <aside className="side">
+    <aside className="side" data-tour="side">
       {editing === project.id ? (
         <InlineInput value={project.name} onDone={(v) => { api.renameProject(project.id, v); setEditing(null) }} />
       ) : (
@@ -111,7 +111,7 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite }: Props)
         />
       )}
 
-      <h3>{t('Univers :')} {api.universe.name}</h3>
+      <h3 data-tour="univers">{t('Univers :')} {api.universe.name}</h3>
       <ul className="chapters">
         {types().map((ty) => (
           <li key={ty.type} className={view === 'univers' && univType === ty.type ? 'on' : ''}>

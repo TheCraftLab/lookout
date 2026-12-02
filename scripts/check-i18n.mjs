@@ -11,7 +11,7 @@ const files = []
   for (const f of readdirSync(dir)) {
     const p = path.join(dir, f)
     if (statSync(p).isDirectory()) walk(p)
-    else if (/\.tsx?$/.test(f) && !p.endsWith(path.join('lib', 'en.ts'))) files.push(p)
+    else if (/\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !p.endsWith(path.join('lib', 'en.ts'))) files.push(p)
   }
 })('src')
 
@@ -27,7 +27,7 @@ for (const f of files) {
     keys.add((m[3] ?? m[4]).replace(/\\'/g, "'"))
   }
   // Libellés traduits au moment de l'affichage
-  for (const m of src.matchAll(new RegExp(String.raw`\b(?:label|one|help): (?:${str})`, 'g'))) keys.add(unquote(m))
+  for (const m of src.matchAll(new RegExp(String.raw`\b(?:label|one|help|title|text): (?:${str})`, 'g'))) keys.add(unquote(m))
   if (f.endsWith('universe.ts')) for (const m of src.matchAll(new RegExp(String.raw`\['\w+', (?:${str})\]`, 'g'))) keys.add(unquote(m))
 }
 
