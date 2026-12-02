@@ -313,6 +313,10 @@ export function SettingsPanel({ api }: { api: LibraryApi }) {
         <span>{t('Machine à écrire')}</span>
         <Choice options={[['on', t('Activé')], ['off', t('Désactivé')]]} value={s.typewriter ? 'on' : 'off'} onChange={(v) => api.setSettings({ typewriter: v === 'on' })} />
       </div>
+      <div className="row">
+        <span>{t('Thème')}</span>
+        <Choice options={[['clair', t('Clair')], ['sombre', t('Sombre')], ['systeme', t('Système')]]} value={s.theme} onChange={(theme) => api.setSettings({ theme: theme as 'clair' | 'sombre' | 'systeme' })} />
+      </div>
       <p className="small">{t('Raccourcis : Échap cache ou montre les outils, Ctrl+S enregistre et crée une version.')}</p>
     </div>
   )

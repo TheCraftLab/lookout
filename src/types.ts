@@ -92,6 +92,7 @@ export type Settings = {
   sound: Sound // fond sonore
   youtubeUrl: string // lien de playlist ou de vidéo YouTube
   volume: number // de 0 à 1
+  theme: 'clair' | 'sombre' | 'systeme' // « systeme » : suit le réglage de l'ordinateur
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -102,6 +103,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: 'silence',
   youtubeUrl: '',
   volume: 0.5,
+  theme: 'systeme',
 }
 
 // Pour compter les « mots écrits aujourd'hui » : on additionne

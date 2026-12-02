@@ -9,6 +9,10 @@ import '@fontsource/ibm-plex-sans/latin-500.css'
 import '@fontsource/ibm-plex-sans/latin-600.css'
 import './index.css'
 import Root from './Root.tsx'
+import { applyTheme } from './lib/theme'
+
+// Avant la connexion, on suit le thème de l'ordinateur.
+applyTheme('systeme')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

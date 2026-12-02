@@ -115,6 +115,17 @@ test('renommer une fiche la renomme dans tout le texte', async ({ page }) => {
   await expect(page.locator('textarea')).toHaveValue(/Puis Mirabelle/)
 })
 
+test('thème sombre', async ({ page }) => {
+  await login(page)
+  await showTools(page)
+  await page.click('.tools >> text=Réglages')
+  await page.click('.panel >> text=Sombre')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.screenshot({ path: 'test-results/theme-sombre.png' })
+  await page.click('.panel >> text=Clair')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+})
+
 test("l'interface passe en anglais", async ({ page }) => {
   await page.goto('/')
   await page.fill('#l-login', 'camille')

@@ -421,4 +421,8 @@ export const EN: Record<string, string> = {
   "Remplacer partout": "Replace everywhere",
   "Garder l'ancien texte": "Keep the old text",
   "avant renommage": "before rename",
+  "Thème": "Theme",
+  "Clair": "Light",
+  "Sombre": "Dark",
+  "Système": "System",
 }

@@ -31,6 +31,7 @@ import { addVersion } from './lib/versions'
 import { playFile, setVolume, stopAmbience } from './lib/ambience'
 import { getSound, insideClaude, youtubeEmbed } from './lib/sounds'
 import { locale, t } from './lib/i18n'
+import { applyTheme } from './lib/theme'
 
 const SNAPSHOT_EVERY_MS = 5 * 60 * 1000 // une version automatique toutes les 5 minutes
 
@@ -180,6 +181,9 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
     const id = setTimeout(() => setToast(''), 6000)
     return () => clearTimeout(id)
   }, [toast])
+
+  // Le thème choisi dans les réglages (suivi sur tous tes appareils)
+  useEffect(() => applyTheme(settings.theme), [settings.theme])
 
   const session = useSession(api.typedSinceOpen, settings.timerMinutes, settings.goal, notify)
 
