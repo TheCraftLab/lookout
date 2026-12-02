@@ -26,6 +26,22 @@ describe('merge', () => {
     expect(titles).toContain('Ajouté sur le PC')
     expect(titles).toContain('Ajouté sur le téléphone')
   })
+  it('un projet supprimé sur un appareil ne revient pas par l\'autre', () => {
+    const [pc, phone] = twoDevices()
+    const extra = { ...pc.projects[0], id: 'p2', name: 'Brouillon' }
+    pc.projects.push(extra)
+    phone.projects.push(structuredClone(extra))
+    // Supprimé sur le PC, encore présent sur le téléphone
+    pc.projects = pc.projects.filter((p) => p.id !== 'p2')
+    pc.deleted.push('p2')
+    expect(merge(pc, phone).projects.map((p) => p.id)).not.toContain('p2')
+    expect(merge(phone, pc).projects.map((p) => p.id)).not.toContain('p2')
+  })
+  it('garde un projet archivé', () => {
+    const [pc, phone] = twoDevices()
+    pc.projects[0] = { ...pc.projects[0], archived: true }
+    expect(merge(pc, phone).projects[0].archived).toBe(true)
+  })
   it('ne perd aucune idée', () => {
     const [pc, phone] = twoDevices()
     pc.ideas.push({ id: 'i1', text: 'Idée du PC', createdAt: 1, projectId: '', chapterId: '' })

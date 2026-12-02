@@ -129,6 +129,7 @@ export function useLibrary(initial: Library) {
       return {
         ...updateProject(l, project.id, (p) => ({ ...p, chapters: rest })),
         currentChapterId: l.currentChapterId === id ? rest[0].id : l.currentChapterId,
+        deleted: [...l.deleted, id],
       }
     })
 
@@ -147,9 +148,30 @@ export function useLibrary(initial: Library) {
   const addProject = (name = t('Nouveau projet'), chapters?: { title: string; content: string }[]) => {
     const list = (chapters ?? [{ title: t('Chapitre 1'), content: '' }]).map((c) => makeChapter(c.title, c.content))
     // Un nouveau projet partage l'univers du projet en cours.
-    const p: Project = { id: newId(), name, chapters: list, universeId: universe.id, goal: { words: 0, deadline: '' }, history: {} }
+    const p: Project = { id: newId(), name, chapters: list, universeId: universe.id, goal: { words: 0, deadline: '' }, history: {}, archived: false }
     setLib((l) => ({ ...l, projects: [...l.projects, p], currentProjectId: p.id, currentChapterId: list[0].id }))
   }
+
+  // Archiver ou supprimer un projet : s'il était ouvert, on passe à un
+  // autre projet actif (ou à un projet neuf s'il n'en reste aucun).
+  // L'univers n'est jamais supprimé : d'autres projets peuvent s'en servir.
+  const leaveProject = (l: Library, gone: string): Library => {
+    if (l.currentProjectId !== gone) return l
+    const other = l.projects.find((p) => p.id !== gone && !p.archived)
+    if (other) return { ...l, currentProjectId: other.id, currentChapterId: other.chapters[0].id }
+    const c = makeChapter(t('Chapitre 1'))
+    const p: Project = { id: newId(), name: t('Nouveau projet'), chapters: [c], universeId: universe.id, goal: { words: 0, deadline: '' }, history: {}, archived: false }
+    return { ...l, projects: [...l.projects, p], currentProjectId: p.id, currentChapterId: c.id }
+  }
+
+  const archiveProject = (id: string, archived: boolean) =>
+    setLib((l) => {
+      const next = updateProject(l, id, (p) => ({ ...p, archived }))
+      return archived ? leaveProject(next, id) : next
+    })
+
+  const deleteProject = (id: string) =>
+    setLib((l) => leaveProject({ ...l, projects: l.projects.filter((p) => p.id !== id), deleted: [...l.deleted, id] }, id))
 
   const renameProject = (id: string, name: string) =>
     setLib((l) => updateProject(l, id, (p) => ({ ...p, name })))
@@ -205,7 +227,7 @@ export function useLibrary(initial: Library) {
   // Supprime une fiche, et les relations qui pointaient vers elle.
   const deleteEntry = (id: string) =>
     setLib((l) =>
-      updateUniverse(l, universe.id, (u) => ({
+      updateUniverse({ ...l, deleted: [...l.deleted, id] }, universe.id, (u) => ({
         ...u,
         entries: u.entries
           .filter((e) => e.id !== id)
@@ -323,6 +345,8 @@ export function useLibrary(initial: Library) {
     moveChapter,
     addProject,
     renameProject,
+    archiveProject,
+    deleteProject,
     importChapters,
     setSettings,
     openChapter,

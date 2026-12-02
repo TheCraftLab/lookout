@@ -5,7 +5,7 @@
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { gunzipSync } from 'node:zlib'
@@ -145,6 +145,13 @@ describe('export et sauvegardes', () => {
     assert.match(r.headers.get('content-disposition'), /\.lookout"/)
     const file = JSON.parse(gunzipSync(r.data).toString('utf8'))
     assert.equal(file.format, 'lookout-account')
+    assert.equal(file.library.projects[0].name, 'Roman')
+  })
+  test('copie de sécurité du compte avant une suppression', async () => {
+    const r = await admin('/api/me/safety-copy', { method: 'POST', body: {} })
+    assert.equal(r.status, 200)
+    assert.match(r.data.file, /^backups\/comptes\/camille-.*\.lookout$/)
+    const file = JSON.parse(gunzipSync(readFileSync(path.join(dataDir, r.data.file))).toString('utf8'))
     assert.equal(file.library.projects[0].name, 'Roman')
   })
   test('fait une sauvegarde et la restaure', async () => {

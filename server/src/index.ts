@@ -15,7 +15,7 @@ import {
   hashPassword, isBlocked, recordFailure, requireAdmin, requireUser, tempPassword,
 } from './auth.js'
 import { EXPORT_FORMAT, countLibraryWords, extractLibrary, mergeImport, readLibrary, writeLibrary } from './library.js'
-import { backupPath, listBackups, makeBackup, restoreFrom, restoreFromUpload, scheduleBackups } from './backups.js'
+import { backupPath, listBackups, makeBackup, restoreFrom, restoreFromUpload, saveAccountCopy, scheduleBackups } from './backups.js'
 
 // ---------- Réglages (variables d'environnement) ----------
 const PORT = Number(process.env.PORT ?? 8090)
@@ -180,12 +180,21 @@ app.post('/api/me/password', requireUser, async (req, res) => {
 })
 
 // Export : un fichier .lookout (JSON compressé) avec toute la bibliothèque.
+const exportFile = (u: { id: number; name: string }) =>
+  gzipSync(JSON.stringify({ format: EXPORT_FORMAT, version: 1, exportedAt: nowIso(), app: VERSION, name: u.name, library: readLibrary(u.id).library }))
+
 app.get('/api/me/export', requireUser, (req, res) => {
   const u = req.user!
-  const payload = { format: EXPORT_FORMAT, version: 1, exportedAt: nowIso(), app: VERSION, name: u.name, library: readLibrary(u.id).library }
   res.setHeader('Content-Type', 'application/octet-stream')
   res.setHeader('Content-Disposition', `attachment; filename="lookout-${u.login}-${nowIso().slice(0, 10)}.lookout"`)
-  res.send(gzipSync(JSON.stringify(payload)))
+  res.send(exportFile(u))
+})
+
+// Copie de sécurité du compte, juste avant une suppression définitive.
+// Elle va dans /data/backups/comptes/ et se réimporte comme un export.
+app.post('/api/me/safety-copy', requireUser, (req, res) => {
+  const u = req.user!
+  res.json({ file: saveAccountCopy(u.login, exportFile(u)) })
 })
 
 // Import : ajoute les projets du fichier, sans rien effacer.

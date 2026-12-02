@@ -405,3 +405,22 @@ a.chip.primary { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   .side, .top, .bot, .hint, .dim { transition: none; }
 }
+
+/* Fermer un projet : la croix et la fenêtre de confirmation */
+.withClose { display: flex; align-items: center; }
+.withClose .chap { flex: 1; }
+.closeX { flex: none; width: 26px; height: 26px; border: 0; border-radius: 5px; background: none; color: var(--ui); font-size: 17px; line-height: 1; cursor: pointer; opacity: .45; }
+.withClose:hover .closeX, .closeX:focus-visible, .on .closeX { opacity: 1; }
+.closeX:hover { background: var(--line); color: var(--ink); }
+.archToggle { display: block; margin: 10px 8px 0; border: 0; background: none; color: var(--ui); font-size: 13px; cursor: pointer; padding: 4px 0; }
+.archived .chap { color: var(--ui); }
+.dialog { width: min(460px, calc(100% - 32px)); background: var(--paper); color: var(--ink); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.25); padding: 22px 24px; }
+.dialog h2 { font: 600 18px var(--sans); margin: 0 0 10px; }
+.dialog p { margin: 0 0 12px; line-height: 1.5; }
+.dialog input { width: 100%; font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; margin: 6px 0 12px; background: var(--paper); color: var(--ink); }
+.dialogBtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.dialogBtns button { min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); cursor: pointer; font-weight: 500; }
+.dialogBtns .primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.dialogBtns .danger { color: var(--red); border-color: var(--red); }
+.dialogBtns .danger:not(:disabled):hover { background: var(--red); color: #fff; }
+.dialogBtns button:disabled { opacity: .45; cursor: default; }

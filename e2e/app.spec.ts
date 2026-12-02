@@ -112,3 +112,31 @@ test("l'interface passe en anglais", async ({ page }) => {
   await expect(page.locator('.acctNav')).toContainText('My account')
   await page.click('text=Français') // on remet le français pour la suite
 })
+
+test('fermer un projet : archiver, rouvrir, puis supprimer', async ({ page }) => {
+  await login(page)
+  await showTools(page)
+  await page.click('text=+ Nouveau projet')
+  await page.dblclick('.proj')
+  await page.fill('.side input.inline', 'Essai')
+  await page.keyboard.press('Enter')
+  // Archiver
+  await page.click('button[aria-label="Fermer le projet Essai"]')
+  await page.locator('.dialog').getByRole('button', { name: 'Archiver', exact: true }).click()
+  await expect(page.locator('.side')).toContainText('Projets archivés (1)')
+  await expect(page.locator('.proj')).not.toHaveText('Essai')
+  // Rouvrir
+  await page.click('text=Projets archivés (1)')
+  await page.click('.archived >> text=Essai')
+  await expect(page.locator('.proj')).toHaveText('Essai')
+  // Supprimer : il faut retaper le nom
+  await page.click('button[aria-label="Fermer le projet Essai"]')
+  await page.click('text=Supprimer définitivement…')
+  const del = page.locator('.dialog >> text=Supprimer pour de bon')
+  await expect(del).toBeDisabled()
+  await page.fill('#del-name', 'Essai')
+  await del.click()
+  await expect(page.locator('.dialog')).toHaveCount(0)
+  await expect(page.locator('.side')).not.toContainText('Essai')
+  await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).not.toContain('"name":"Essai"')
+})

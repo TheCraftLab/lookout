@@ -37,6 +37,7 @@ export type Project = {
   universeId: string // l'univers (fiches) utilisé par ce projet
   goal: ProjectGoal
   history: Record<string, number> // nombre de mots du projet, jour par jour
+  archived: boolean // rangé dans « Projets archivés » : gardé, mais hors de la liste
 }
 
 // ---------- L'univers fictif ----------
@@ -120,4 +121,7 @@ export type Library = {
   currentChapterId: string
   settings: Settings
   stats: DailyStats
+  // Identifiants des projets, chapitres et fiches supprimés : un autre
+  // appareil qui les a encore ne doit pas les faire revenir.
+  deleted: string[]
 }

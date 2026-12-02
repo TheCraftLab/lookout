@@ -36,6 +36,7 @@ export function normalizeLibrary(raw: Library): Library {
     universeId: universes.some((u) => u.id === p.universeId) ? p.universeId : firstUniverse,
     goal: p.goal ?? { words: 0, deadline: '' },
     history: p.history ?? {},
+    archived: p.archived ?? false,
   }))
 
   return {
@@ -43,6 +44,7 @@ export function normalizeLibrary(raw: Library): Library {
     projects,
     universes,
     ideas: raw.ideas ?? [],
+    deleted: raw.deleted ?? [],
     settings: { ...DEFAULT_SETTINGS, ...raw.settings },
   }
 }

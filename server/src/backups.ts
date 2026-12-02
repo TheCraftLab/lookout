@@ -26,6 +26,21 @@ export function makeBackup(tag = ''): string {
   return name
 }
 
+// Copie d'un seul compte (fichier .lookout), avant une suppression.
+// On garde les 10 dernières par compte.
+const ACCOUNT_DIR = path.join(BACKUP_DIR, 'comptes')
+export function saveAccountCopy(login: string, bytes: Buffer): string {
+  mkdirSync(ACCOUNT_DIR, { recursive: true })
+  const name = `${login}-${stamp()}-${Date.now() % 100000}.lookout`
+  writeFileSync(path.join(ACCOUNT_DIR, name), bytes)
+  const mine = readdirSync(ACCOUNT_DIR)
+    .filter((f) => f.startsWith(login + '-') && f.endsWith('.lookout'))
+    .sort()
+    .reverse()
+  for (const f of mine.slice(10)) unlinkSync(path.join(ACCOUNT_DIR, f))
+  return `backups/comptes/${name}`
+}
+
 // On ne garde que les plus récentes.
 function prune() {
   const files = listBackupFiles()

@@ -45,15 +45,21 @@ export function merge(localRaw: Library, remoteRaw: Library): Library {
   }
   const newest = <T extends { updatedAt: number }>(x: T, y: T) => (x.updatedAt >= y.updatedAt ? x : y)
 
-  const projects = unite<Project>(local.projects, remote.projects, (l, r) => ({
-    ...l,
-    chapters: unite<Chapter>(l.chapters, r.chapters, newest),
-    history: { ...r.history, ...l.history },
-  }))
+  // Ce qui a été supprimé d'un côté ne revient pas par l'autre.
+  const deleted = [...new Set([...local.deleted, ...remote.deleted])]
+  const alive = <T extends { id: string }>(list: T[]) => list.filter((x) => !deleted.includes(x.id))
+
+  const projects = alive(
+    unite<Project>(local.projects, remote.projects, (l, r) => ({
+      ...l,
+      chapters: unite<Chapter>(l.chapters, r.chapters, newest),
+      history: { ...r.history, ...l.history },
+    })),
+  ).map((p) => ({ ...p, chapters: alive(p.chapters) }))
   const universes = unite<Universe>(local.universes, remote.universes, (l, r) => ({
     ...newest(l, r),
     entries: unite<Entry>(l.entries, r.entries, newest),
-  }))
+  })).map((u) => ({ ...u, entries: alive(u.entries) }))
   const ideas = unite<Idea>(local.ideas, remote.ideas, (l) => l).sort((a, b) => b.createdAt - a.createdAt)
 
   const stats =
@@ -62,5 +68,5 @@ export function merge(localRaw: Library, remoteRaw: Library): Library {
       : local.stats.day > remote.stats.day
         ? local.stats
         : remote.stats
-  return { ...local, projects, universes, ideas, stats }
+  return { ...local, projects, universes, ideas, stats, deleted }
 }

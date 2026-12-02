@@ -65,6 +65,7 @@ function starterLibrary(): Library {
       universeId: universe.id,
       goal: { words: 0, deadline: '' },
       history: {},
+      archived: false,
     },
   ]
   return {
@@ -76,6 +77,7 @@ function starterLibrary(): Library {
     currentChapterId: chapterId,
     settings: { ...DEFAULT_SETTINGS },
     stats: { day: today(), written: 0 },
+    deleted: [],
   }
 }
 

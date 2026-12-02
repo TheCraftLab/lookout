@@ -7,6 +7,7 @@ import { types } from '../lib/universe'
 import type { EntryType } from '../types'
 import type { View } from '../App'
 import { locale, t } from '../lib/i18n'
+import { CloseProjectDialog } from './CloseProjectDialog'
 
 type Props = {
   api: LibraryApi
@@ -20,6 +21,10 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite }: Props)
   const { lib, project, chapter } = api
   const [editing, setEditing] = useState<string | null>(null) // id en cours de renommage
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [closing, setClosing] = useState<string | null>(null) // projet dont on ouvre la fenêtre « Fermer »
+  const [showArchived, setShowArchived] = useState(false)
+  const archived = lib.projects.filter((p) => p.archived)
+  const closingProject = lib.projects.find((p) => p.id === closing)
 
   const projectWords = project.chapters.reduce((s, c) => s + countWords(c.content), 0)
 
@@ -66,16 +71,45 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite }: Props)
 
       <h3>{t('Projets')}</h3>
       <ul className="chapters">
-        {lib.projects.map((p) => (
-          <li key={p.id} className={p.id === project.id ? 'on' : ''}>
+        {lib.projects.filter((p) => !p.archived).map((p) => (
+          <li key={p.id} className={`withClose${p.id === project.id ? ' on' : ''}`}>
             <button className="chap" onClick={() => { api.selectProject(p.id); onWrite() }}>
               <span>{p.name}</span>
               <span className="n">{p.chapters.length} {t('chap.')}</span>
             </button>
+            <button className="closeX" onClick={() => setClosing(p.id)} aria-label={t('Fermer le projet {name}', { name: p.name })} title={t('Archiver ou supprimer')}>×</button>
           </li>
         ))}
       </ul>
       <button className="add" onClick={() => api.addProject()}>{t('+ Nouveau projet')}</button>
+      {archived.length > 0 && (
+        <>
+          <button className="archToggle" aria-expanded={showArchived} onClick={() => setShowArchived((s) => !s)}>
+            {showArchived ? '▾' : '▸'} {t('Projets archivés ({n})', { n: archived.length })}
+          </button>
+          {showArchived && (
+            <ul className="chapters archived">
+              {archived.map((p) => (
+                <li key={p.id} className="withClose">
+                  <button className="chap" onClick={() => { api.archiveProject(p.id, false); api.selectProject(p.id); onWrite() }} title={t('Rouvrir')}>
+                    <span>{p.name}</span>
+                    <span className="n">{t('Rouvrir')}</span>
+                  </button>
+                  <button className="closeX" onClick={() => setClosing(p.id)} aria-label={t('Supprimer le projet {name}', { name: p.name })}>×</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {closingProject && (
+        <CloseProjectDialog
+          project={closingProject}
+          onArchive={() => { api.archiveProject(closingProject.id, true); setClosing(null) }}
+          onDelete={() => { api.deleteProject(closingProject.id); setClosing(null) }}
+          onCancel={() => setClosing(null)}
+        />
+      )}
 
       <h3>{t('Univers :')} {api.universe.name}</h3>
       <ul className="chapters">
