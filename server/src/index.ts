@@ -16,6 +16,7 @@ import {
 } from './auth.js'
 import { EXPORT_FORMAT, countLibraryWords, extractLibrary, mergeImport, readLibrary, writeLibrary } from './library.js'
 import * as media from './media.js'
+import { mailEnabled, registerRecovery, validEmail } from './recovery.js'
 import { backupPath, listBackups, makeBackup, restoreFrom, restoreFromUpload, saveAccountCopy, scheduleBackups } from './backups.js'
 
 // ---------- Réglages (variables d'environnement) ----------
@@ -74,8 +75,11 @@ app.get('/api/health', (_req, res) => {
     needsSetup: countUsers() === 0,
     openRegistration: getSetting('open_registration', '0') === '1',
     defaultLang: getSetting('default_lang', 'fr'),
+    mailEnabled: mailEnabled(),
   })
 })
+
+registerRecovery(app)
 
 // Premier lancement : le premier compte créé est l'admin.
 app.post('/api/setup', async (req, res) => {
@@ -164,7 +168,12 @@ app.patch('/api/me', requireUser, (req, res) => {
   const u = req.user!
   const name = cleanName(req.body?.name) || u.name
   const lang = LANGS.includes(req.body?.lang) ? req.body.lang : u.lang
-  getDb().prepare('UPDATE users SET name = ?, lang = ? WHERE id = ?').run(name, lang, u.id)
+  let email = u.email
+  if (typeof req.body?.email === 'string') {
+    email = req.body.email.trim().toLowerCase()
+    if (email && !validEmail(email)) return bad(res, 'bad_email')
+  }
+  getDb().prepare('UPDATE users SET name = ?, lang = ?, email = ? WHERE id = ?').run(name, lang, email, u.id)
   res.json({ user: publicUser(userById(u.id)!) })
 })
 

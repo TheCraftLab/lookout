@@ -4,7 +4,8 @@
 
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { createServer } from 'node:net'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -139,6 +140,72 @@ describe('textes', () => {
   test('refuse une requête venue d’un autre site', async () => {
     const r = await fetch(BASE + '/api/logout', { method: 'POST', headers: { Origin: 'https://pirate.example' } })
     assert.equal(r.status, 403)
+  })
+})
+
+// Un faux serveur d'e-mails (SMTP) : il garde les messages reçus.
+const mails = []
+const smtp = createServer((sock) => {
+  sock.unref() // ne retient pas la fin des tests
+  let data = false
+  let buf = ''
+  sock.write('220 faux-smtp\r\n')
+  sock.on('data', (chunk) => {
+    buf += chunk.toString()
+    if (data) {
+      const end = buf.indexOf('\r\n.\r\n')
+      if (end < 0) return
+      mails.push(buf.slice(0, end))
+      buf = buf.slice(end + 5)
+      data = false
+      sock.write('250 ok\r\n')
+    }
+    let i
+    while (!data && (i = buf.indexOf('\r\n')) >= 0) {
+      const line = buf.slice(0, i).toUpperCase()
+      buf = buf.slice(i + 2)
+      if (line.startsWith('EHLO') || line.startsWith('HELO')) sock.write('250 faux-smtp\r\n')
+      else if (line.startsWith('DATA')) { data = true; sock.write('354 go\r\n') }
+      else if (line.startsWith('QUIT')) { sock.write('221 bye\r\n'); sock.end() }
+      else sock.write('250 ok\r\n')
+    }
+  })
+})
+
+describe('mot de passe oublié', () => {
+  test('sans e-mail réglé, le lien est coupé', async () => {
+    assert.equal((await client()('/api/health')).data.mailEnabled, false)
+    assert.equal((await client()('/api/forgot', { method: 'POST', body: { login: 'camille' } })).status, 409)
+  })
+  test('lien par e-mail, puis nouveau mot de passe', async () => {
+    await new Promise((r) => smtp.listen(0, '127.0.0.1', r))
+    smtp.unref()
+    const port = smtp.address().port
+    const saved = await admin('/api/admin/mail', { method: 'PATCH', body: { host: '127.0.0.1', port, secure: false, from: 'lookout@test.fr', publicUrl: 'https://lookout.test' } })
+    assert.equal(saved.data.enabled, true, JSON.stringify(saved.data))
+    await lea('/api/me', { method: 'PATCH', body: { email: 'lea@test.fr' } })
+    assert.equal((await client()('/api/health')).data.mailEnabled, true)
+    // Même réponse pour un compte qui n'existe pas
+    assert.equal((await client()('/api/forgot', { method: 'POST', body: { login: 'personne' } })).status, 200)
+    assert.equal((await client()('/api/forgot', { method: 'POST', body: { login: 'lea@test.fr' } })).status, 200)
+    const mail = mails.find((m) => m.includes('lea@test.fr'))
+    const token = mail.replace(/=\r\n/g, '').replace(/=3D/g, '=').match(/reset=([\w-]+)/)[1]
+    assert.equal((await client()(`/api/reset-password?token=${token}`)).data.valid, true)
+    const r = await client()('/api/reset-password', { method: 'POST', body: { token, password: 'motdepasseoublie' } })
+    assert.equal(r.status, 200)
+    const again = await client()('/api/reset-password', { method: 'POST', body: { token, password: 'encoreunautre' } })
+    assert.equal(again.data.error, 'bad_token')
+    const login = await client()('/api/login', { method: 'POST', body: { login: 'lea', password: 'motdepasseoublie' } })
+    assert.equal(login.status, 200)
+    smtp.close()
+  })
+  test('commande de secours lookout-reset', async () => {
+    const out = execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'dist/reset.js', 'lea'], { env: { ...process.env, DATA_DIR: dataDir } }).toString()
+    const temp = out.match(/\w{4}-\w{4}-\w{4}/)[0]
+    const r = await client()('/api/login', { method: 'POST', body: { login: 'lea', password: temp } })
+    assert.equal(r.data.user.mustChange, true)
+    await lea('/api/login', { method: 'POST', body: { login: 'lea', password: temp } })
+    await lea('/api/me/password', { method: 'POST', body: { current: temp, next: 'nouveaumotdepasse' } })
   })
 })
 

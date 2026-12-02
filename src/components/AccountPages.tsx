@@ -56,6 +56,7 @@ const fmtSize = (b: number) => (b > 1e6 ? t('{n} Mo', { n: (b / 1e6).toLocaleStr
 
 function MyAccount({ user, onUserChange, onImported, notify }: Omit<Props, 'page' | 'onPage'>) {
   const [name, setName] = useState(user.name)
+  const [email, setEmail] = useState(user.email)
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [msg, setMsg] = useState('')
@@ -75,7 +76,7 @@ function MyAccount({ user, onUserChange, onImported, notify }: Omit<Props, 'page
   return (
     <>
       <h2>{t('Mon compte')}</h2>
-      <p className="intro">{user.login} · {user.role === 'admin' ? 'administrateur' : 'auteur'}</p>
+      <p className="intro">{user.login} · {user.role === 'admin' ? t('Administrateur') : t('Auteur')}</p>
       <div className="acctGrid">
         <Card title={t('Nom et langue')}>
           <label className="field">{t('Ton nom')}<input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={stop} onBlur={() => name.trim() && name !== user.name && patch({ name })} /></label>
@@ -83,6 +84,13 @@ function MyAccount({ user, onUserChange, onImported, notify }: Omit<Props, 'page
             <button type="button" role="radio" aria-checked={user.lang === 'fr'} onClick={() => patch({ lang: 'fr' })}>Français</button>
             <button type="button" role="radio" aria-checked={user.lang === 'en'} onClick={() => patch({ lang: 'en' })}>English</button>
           </div>
+        </Card>
+        <Card title={t('Adresse e-mail')}>
+          <label className="field">
+            {t('Pour recevoir un lien si tu oublies ton mot de passe')}
+            <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={stop} onBlur={() => email.trim() !== user.email && patch({ email: email.trim() })} />
+          </label>
+          <p className="small">{t('Facultatif. Elle ne sert qu\'à ça, et seulement si l\'admin a réglé l\'envoi d\'e-mails.')}</p>
         </Card>
         <Card title={t('Mot de passe')}>
           <form
@@ -378,7 +386,79 @@ function InstallSettings({ notify }: { notify: (m: string) => void }) {
           </label>
           <p className="small">{t('Coupée : seul l\'admin crée des comptes. À n\'ouvrir que si ton serveur est réservé à des gens de confiance.')}</p>
         </Card>
+        <MailSettings notify={notify} />
       </div>
     </>
+  )
+}
+
+// ---------- Envoi d'e-mails (mot de passe oublié) ----------
+
+type Mail = { host: string; port: number; secure: boolean; user: string; from: string; publicUrl: string; passSet: boolean; enabled: boolean }
+
+function MailSettings({ notify }: { notify: (m: string) => void }) {
+  const [m, setM] = useState<Mail | null>(null)
+  const [pass, setPass] = useState('')
+  const [testMsg, setTestMsg] = useState('')
+  useEffect(() => {
+    api<Mail>('/api/admin/mail').then(setM, () => {})
+  }, [])
+  if (!m) return null
+  const field = (key: 'host' | 'user' | 'from' | 'publicUrl', label: string, placeholder: string, type = 'text') => (
+    <label className="field">
+      {label}
+      <input type={type} value={m[key]} placeholder={placeholder} onChange={(e) => setM({ ...m, [key]: e.target.value })} onKeyDown={stop} />
+    </label>
+  )
+  const save = async () => {
+    try {
+      setM(await api<Mail>('/api/admin/mail', 'PATCH', { ...m, pass }))
+      setPass('')
+      notify(t('Enregistré.'))
+    } catch (e) {
+      notify(errorText(e))
+    }
+  }
+  return (
+    <section className="acctCard wideCard">
+      <h3>{t('Envoi d\'e-mails')} {m.enabled ? <span className="badge ok">{t('actif')}</span> : <span className="badge">{t('pas réglé')}</span>}</h3>
+      <p className="small">{t('Sert au lien « Mot de passe oublié ? ». Utilise le serveur d\'envoi (SMTP) de ta boîte mail : par exemple smtp.gmail.com, port 587, avec un « mot de passe d\'application ».')}</p>
+      <div className="formGrid">
+        {field('host', t('Serveur SMTP'), 'smtp.gmail.com')}
+        <label className="field">
+          {t('Port')}
+          <input type="number" value={m.port} onChange={(e) => setM({ ...m, port: Number(e.target.value) })} onKeyDown={stop} />
+        </label>
+        {field('user', t('Identifiant SMTP'), 'toi@gmail.com')}
+        <label className="field">
+          {t('Mot de passe SMTP')}
+          <input type="password" autoComplete="new-password" value={pass} placeholder={m.passSet ? t('(inchangé)') : ''} onChange={(e) => setPass(e.target.value)} onKeyDown={stop} />
+        </label>
+        {field('from', t('Expéditeur'), 'Lookout <toi@gmail.com>')}
+        {field('publicUrl', t('Adresse de Lookout (pour le lien)'), 'https://lookout.mondomaine.fr', 'url')}
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={m.secure} onChange={(e) => setM({ ...m, secure: e.target.checked })} /> {t('Connexion chiffrée dès le départ (port 465)')}
+      </label>
+      <div className="btnRow">
+        <button className="chip primary" onClick={() => void save()}>{t('Enregistrer')}</button>
+        <button
+          className="chip"
+          disabled={!m.enabled}
+          onClick={async () => {
+            setTestMsg(t('Envoi…'))
+            try {
+              const r = await api<{ to: string }>('/api/admin/mail/test', 'POST', {})
+              setTestMsg(t('E-mail de test envoyé à {to}.', { to: r.to }))
+            } catch (e) {
+              setTestMsg(errorText(e))
+            }
+          }}
+        >
+          {t('M\'envoyer un e-mail de test')}
+        </button>
+      </div>
+      {testMsg && <p className="small" role="status">{testMsg}</p>}
+    </section>
   )
 }

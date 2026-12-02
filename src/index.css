@@ -494,3 +494,8 @@ a.chip.primary { color: var(--on-accent); }
 .renameBox .check { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
 .renameBtns { display: flex; flex-wrap: wrap; gap: 8px; }
 .small.ok { color: var(--green); }
+.cmd { font: 13px var(--mono); background: var(--soft); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; white-space: pre-wrap; word-break: break-all; }
+.wideCard { grid-column: 1 / -1; }
+.formGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0 14px; margin-top: 10px; }
+.badge { display: inline-block; vertical-align: middle; font: 500 11.5px var(--sans); padding: 2px 8px; border-radius: 20px; background: var(--hover); color: var(--ui); margin-left: 6px; }
+.badge.ok { background: var(--blue-soft); color: var(--green); }

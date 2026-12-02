@@ -141,6 +141,14 @@ test('les versions sont gardées sur le serveur', async ({ page, browser }) => {
   await expect(other.locator('.versions')).toContainText('Ctrl+S')
 })
 
+test('mot de passe oublié sans e-mail réglé : la commande de secours est indiquée', async ({ page }) => {
+  await page.goto('/')
+  await page.click('text=Mot de passe oublié ?')
+  await expect(page.locator('.cmd')).toContainText('docker exec lookout lookout-reset')
+  await page.click('text=← Retour à la connexion')
+  await expect(page.locator('#l-login')).toBeVisible()
+})
+
 test("l'interface passe en anglais", async ({ page }) => {
   await page.goto('/')
   await page.fill('#l-login', 'camille')

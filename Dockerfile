@@ -26,6 +26,9 @@ COPY --from=build /app/server/dist ./dist
 COPY --from=build /app/dist /app/dist
 # Les données (base SQLite + sauvegardes) vivent hors de l'image.
 RUN mkdir -p /data && chown node:node /data
+# Commande de secours : docker exec lookout lookout-reset <identifiant>
+RUN printf '#!/bin/sh\nexec node --disable-warning=ExperimentalWarning /app/server/dist/reset.js "$@"\n' > /usr/local/bin/lookout-reset \
+ && chmod +x /usr/local/bin/lookout-reset
 VOLUME /data
 USER node
 EXPOSE 8090

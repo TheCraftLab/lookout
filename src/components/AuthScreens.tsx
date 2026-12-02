@@ -21,11 +21,16 @@ export function errorText(e: unknown): string {
     cannot_delete_self: t('Tu ne peux pas supprimer ton propre compte.'),
     bad_file: t('Ce fichier n\'est pas reconnu.'),
     mismatch: t('Les deux mots de passe ne sont pas identiques.'),
+    bad_token: t('Ce lien n\'est plus valable. Demande un nouveau lien.'),
+    bad_email: t('Cette adresse e-mail n\'est pas valable.'),
+    mail_off: t('L\'envoi d\'e-mails n\'est pas réglé sur cette installation.'),
+    no_email: t('Ajoute d\'abord ton adresse e-mail dans Mon compte.'),
+    send_failed: t('L\'e-mail n\'est pas parti : {detail}', { detail: String(e.data.detail ?? '') }),
   }
   return m[e.code] ?? t('Erreur du serveur ({code}).', { code: e.code })
 }
 
-// Le logo : un cadenas, avec le curseur du texte à l'intérieur.
+// Le logo : un phare.
 export function Logo({ size = 40 }: { size?: number }) {
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="logo">
@@ -118,7 +123,7 @@ export function SetupScreen({ health, onDone }: { health: Health; onDone: (u: Us
 
 // ---------- Connexion (et inscription, si l'admin l'a ouverte) ----------
 
-export function LoginScreen({ health, onDone }: { health: Health; onDone: (u: User) => void }) {
+export function LoginScreen({ health, onDone, onForgot }: { health: Health; onDone: (u: User) => void; onForgot: () => void }) {
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [name, setName] = useState('')
   const [login, setLogin] = useState('')
@@ -152,7 +157,11 @@ export function LoginScreen({ health, onDone }: { health: Health; onDone: (u: Us
         )}
         {error && <p className="formError" role="alert">{error}</p>}
         <button className="bigBtn" disabled={busy}>{register ? t('Créer mon compte') : t('Se connecter')}</button>
-        {!register && <p className="small">{t('Mot de passe oublié ? Demande à l\'admin de ton installation de le réinitialiser.')}</p>}
+        {!register && (
+          <p className="small">
+            <button type="button" className="link" onClick={onForgot}>{t('Mot de passe oublié ?')}</button>
+          </p>
+        )}
         {health.openRegistration && (
           <p className="small">
             <button type="button" className="link" onClick={() => { setMode(register ? 'login' : 'register'); setError('') }}>
@@ -161,6 +170,68 @@ export function LoginScreen({ health, onDone }: { health: Health; onDone: (u: Us
           </p>
         )}
       </form>
+    </AuthBox>
+  )
+}
+
+// ---------- Mot de passe oublié ----------
+
+export function ForgotScreen({ health, onBack }: { health: Health; onBack: () => void }) {
+  const [who, setWho] = useState('')
+  const [sent, setSent] = useState(false)
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    await api('/api/forgot', 'POST', { login: who })
+    setSent(true)
+  })
+  const back = <p className="small"><button type="button" className="link" onClick={onBack}>{t('← Retour à la connexion')}</button></p>
+  // Pas d'envoi d'e-mails réglé : on explique les deux autres moyens.
+  if (!health.mailEnabled)
+    return (
+      <AuthBox title={t('Mot de passe oublié')} intro={t('Demande à l\'admin de ton installation de réinitialiser ton mot de passe (Administration > Comptes). Il te donnera un mot de passe provisoire.')}>
+        <p className="small">{t('Tu es l\'admin ? Sur la machine qui fait tourner Lookout, lance :')}</p>
+        <pre className="cmd">docker exec lookout lookout-reset {t('ton-identifiant')}</pre>
+        {back}
+      </AuthBox>
+    )
+  return (
+    <AuthBox title={t('Mot de passe oublié')} intro={sent ? t('Si un compte correspond et a une adresse e-mail, un lien vient de partir. Il est valable une heure. Pense à regarder dans les indésirables.') : t('Indique ton identifiant ou ton adresse e-mail : tu recevras un lien pour choisir un nouveau mot de passe.')}>
+      {!sent && (
+        <form onSubmit={onSubmit}>
+          <Field id="f-who" label={t('Identifiant ou adresse e-mail')} value={who} onChange={setWho} autoFocus autoComplete="username" />
+          {error && <p className="formError" role="alert">{error}</p>}
+          <button className="bigBtn" disabled={busy || !who.trim()}>{t('Recevoir un lien')}</button>
+        </form>
+      )}
+      {back}
+    </AuthBox>
+  )
+}
+
+// Écran ouvert par le lien reçu par e-mail.
+export function ResetPasswordScreen({ token, onDone }: { token: string; onDone: () => void }) {
+  const [next, setNext] = useState('')
+  const [again, setAgain] = useState('')
+  const [done, setDone] = useState(false)
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    if (next !== again) throw new ApiError(400, 'mismatch', {})
+    await api('/api/reset-password', 'POST', { token, password: next })
+    setDone(true)
+  })
+  if (done)
+    return (
+      <AuthBox title={t('Mot de passe changé')} intro={t('Tu peux te connecter avec ton nouveau mot de passe.')}>
+        <button className="bigBtn" onClick={onDone}>{t('Se connecter')}</button>
+      </AuthBox>
+    )
+  return (
+    <AuthBox title={t('Nouveau mot de passe')} intro={t('Choisis ton nouveau mot de passe.')}>
+      <form onSubmit={onSubmit}>
+        <Field id="r-new" label={t('Nouveau mot de passe ({MIN_PASSWORD} caractères minimum)', { MIN_PASSWORD })} type="password" value={next} onChange={setNext} autoFocus autoComplete="new-password" />
+        <Field id="r-again" label={t('Encore une fois')} type="password" value={again} onChange={setAgain} autoComplete="new-password" />
+        {error && <p className="formError" role="alert">{error}</p>}
+        <button className="bigBtn" disabled={busy}>{t('Enregistrer')}</button>
+      </form>
+      <p className="small"><button type="button" className="link" onClick={onDone}>{t('← Retour à la connexion')}</button></p>
     </AuthBox>
   )
 }

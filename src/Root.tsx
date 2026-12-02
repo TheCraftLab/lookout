@@ -9,7 +9,7 @@ import App from './App'
 import { ApiError, api, type Health, type User } from './lib/api'
 import { merge, pull } from './lib/sync'
 import { loadCachedLibrary, loadSyncMeta, newLibrary, prepareLibrary, quickHash, setStorageUser } from './lib/storage'
-import { ChangePasswordScreen, LoginScreen, ServerDownScreen, SetupScreen } from './components/AuthScreens'
+import { ChangePasswordScreen, ForgotScreen, LoginScreen, ResetPasswordScreen, ServerDownScreen, SetupScreen } from './components/AuthScreens'
 import type { Library } from './types'
 import { setLang, t } from './lib/i18n'
 
@@ -20,6 +20,8 @@ type State =
   | { kind: 'down' }
   | { kind: 'setup'; health: Health }
   | { kind: 'login'; health: Health }
+  | { kind: 'forgot'; health: Health }
+  | { kind: 'reset'; token: string }
   | { kind: 'password'; user: User }
   | { kind: 'ready'; user: User; boot: Boot }
 
@@ -51,6 +53,9 @@ export default function Root() {
       const health = await api<Health>('/api/health')
       setLang(health.defaultLang) // la langue des écrans de connexion
       if (health.needsSetup) return setState({ kind: 'setup', health })
+      // Arrivée par le lien « nouveau mot de passe » reçu par e-mail
+      const token = new URLSearchParams(location.search).get('reset')
+      if (token) return setState({ kind: 'reset', token })
       try {
         const { user } = await api<{ user: User }>('/api/me')
         await enter(user)
@@ -82,7 +87,19 @@ export default function Root() {
     case 'setup':
       return <SetupScreen health={state.health} onDone={(u) => void enter(u)} />
     case 'login':
-      return <LoginScreen health={state.health} onDone={(u) => void enter(u)} />
+      return <LoginScreen health={state.health} onDone={(u) => void enter(u)} onForgot={() => setState({ kind: 'forgot', health: state.health })} />
+    case 'forgot':
+      return <ForgotScreen health={state.health} onBack={() => setState({ kind: 'login', health: state.health })} />
+    case 'reset':
+      return (
+        <ResetPasswordScreen
+          token={state.token}
+          onDone={() => {
+            history.replaceState(null, '', location.pathname) // on retire le jeton de l'adresse
+            void start()
+          }}
+        />
+      )
     case 'password':
       return <ChangePasswordScreen user={state.user} onDone={() => void enter({ ...state.user, mustChange: false })} />
     case 'ready':

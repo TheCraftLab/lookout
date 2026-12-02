@@ -21,6 +21,7 @@ export type User = {
   must_change: number // 1 = mot de passe provisoire, à changer
   created_at: string
   last_seen: string | null
+  email: string // pour « Mot de passe oublié ? » (peut rester vide)
 }
 
 // Les tables. « IF NOT EXISTS » : on peut relancer sans rien casser.
@@ -47,6 +48,11 @@ CREATE TABLE IF NOT EXISTS libraries (
   saved_at TEXT NOT NULL,
   data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -62,6 +68,9 @@ export function openDb() {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;')
   db.exec(SCHEMA)
   db.exec(MEDIA_SCHEMA)
+  // Colonnes ajoutées après la 1.0 : on les crée si la base est plus ancienne.
+  const cols = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name)
+  if (!cols.includes('email')) db.exec("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
 }
 
 export const getDb = () => db
@@ -98,4 +107,5 @@ export const publicUser = (u: User) => ({
   mustChange: u.must_change === 1,
   createdAt: u.created_at,
   lastSeen: u.last_seen,
+  email: u.email ?? '',
 })
