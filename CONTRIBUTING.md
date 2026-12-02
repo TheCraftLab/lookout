@@ -13,7 +13,12 @@ Open an issue with:
 
 1. For anything bigger than a small fix, open an issue first so we can agree on the idea.
 2. Fork, create a branch, make your change.
-3. Check that everything builds: `npm run build && npm run lint && npm run check:i18n`, then `cd server && npm run build`.
+3. Check that everything builds and the tests pass:
+   - `npm run build && npm run lint && npm run check:i18n && npm test`
+   - `cd server && npm run build && npm test`
+   - `npm run test:e2e` (end-to-end tests in a browser; first time: `npx playwright install chromium`)
+
+   GitHub runs all of these on every pull request. If you add a feature, add a test for it.
 4. Open a pull request describing what changes for the user.
 
 Code comments are written in French and kept simple: the project is also a learning project. New code should follow the same style.

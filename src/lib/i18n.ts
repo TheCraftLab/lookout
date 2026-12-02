@@ -16,7 +16,7 @@ let current: Lang = 'fr'
 
 export function setLang(lang: Lang) {
   current = lang === 'en' ? 'en' : 'fr'
-  document.documentElement.lang = current
+  if (typeof document !== 'undefined') document.documentElement.lang = current
 }
 
 export const getLang = (): Lang => current

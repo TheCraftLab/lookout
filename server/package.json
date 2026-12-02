@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsc -w & node --disable-warning=ExperimentalWarning --watch dist/index.js",
     "build": "tsc",
-    "start": "node --disable-warning=ExperimentalWarning dist/index.js"
+    "start": "node --disable-warning=ExperimentalWarning dist/index.js",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "express": "^5.3.0"

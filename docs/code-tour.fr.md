@@ -65,3 +65,15 @@ Pour un nouveau texte, écris-le en français dans `t()`, puis ajoute sa ligne d
 | `/api/admin/users` | Lister, créer, changer le rôle, réinitialiser, supprimer des comptes |
 | `/api/admin/settings` | Langue par défaut, inscription libre |
 | `/api/admin/backups` | Lister, créer, télécharger, restaurer des sauvegardes |
+
+## Les tests
+
+Des petits programmes vérifient tout seuls que Lookout marche. GitHub les lance à chaque modification (onglet Actions).
+
+| Où | Ce qui est testé | Commande |
+|---|---|---|
+| `src/lib/*.test.ts` | Les briques de l'appli : compter les mots, noms reconnus, fusion entre appareils, relecture, recherche, traductions | `npm test` |
+| `server/test/api.test.mjs` | Le serveur : premier lancement, comptes, connexion, textes, conflits, export, sauvegardes | `cd server && npm test` |
+| `e2e/app.spec.ts` | Un vrai navigateur : créer l'admin, écrire, retrouver son texte sur un autre appareil, créer un compte, passer en anglais | `npm run test:e2e` |
+
+Commence par lire `src/lib/text.test.ts` : chaque test dit en une phrase ce qu'il vérifie.
