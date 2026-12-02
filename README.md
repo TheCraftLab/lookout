@@ -14,12 +14,14 @@ Lookout fades everything except the sentence you are writing. Around it, you kee
 - Focus on the current sentence or paragraph, typewriter scrolling, an interface that disappears while you type
 - Light Markdown, projects split into chapters, word counts and daily words
 - Session timer and word goal, background sound (your audio files or a YouTube playlist)
-- Version history for every chapter, import `.txt` `.md` `.docx`, export `.txt` `.md` `.docx` `.pdf` `.html`
+- Light and dark themes, works on phones and tablets (installable on the home screen)
+- Version history for every chapter, kept on the server, import `.txt` `.md` `.docx`, export `.txt` `.md` `.docx` `.pdf` `.html`
 
 **Story world**
 - Cards for characters, places, objects, events and a glossary, with picture and relations
 - Names (and first names) recognised in the text: Ctrl+click opens the card next to the text
-- Type `@` to insert a card's name, "who appears in this chapter", appearances across all chapters
+- Type `@` to insert a card's name (or create a new card), "who appears in this chapter", appearances across all chapters
+- Rename a card and its name changes everywhere in your text
 - One world shared by several projects (a novel and a game script, for example)
 
 **Structure and revision**
@@ -29,7 +31,9 @@ Lookout fades everything except the sentence you are writing. Around it, you kee
 
 **Self-hosting**
 - Several accounts per server, each with private texts; the first account is the admin
-- One SQLite file, nightly backups (30 kept), restore from the app, export and import an account
+- Share a project with another account, read-only or read and write
+- Forgotten password: reset link by email, or a rescue command for the admin
+- One SQLite file, nightly backups (30 kept), copied to WebDAV storage if you want, restore from the app, export and import an account
 - Works offline for a while: changes are kept in the browser and sent when the server is back
 - English and French interface
 

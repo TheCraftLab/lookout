@@ -34,6 +34,7 @@ import { locale, t } from './lib/i18n'
 import { applyTheme } from './lib/theme'
 import { Tour } from './components/Tour'
 import { ShareDialog } from './components/ShareDialog'
+import { WhatsNew, hasNews } from './components/WhatsNew'
 import { SharedPage } from './components/SharedPage'
 import { myShares, sharedWithMe, type MyShare, type SharedWithMe } from './lib/shares'
 import { useChapterLock } from './hooks/useChapterLock'
@@ -87,6 +88,17 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
     setTourOpen(false)
     if (!user.tourDone)
       void api_<{ user: User }>('/api/me', 'PATCH', { tourDone: true }).then((r) => onUserChange(r.user), () => {})
+  }
+  // Après une mise à jour : la fenêtre « Nouveautés », une seule fois (après le tutoriel).
+  const [version, setVersion] = useState('')
+  useEffect(() => {
+    void api_<{ version: string }>('/api/health').then((h) => setVersion(h.version), () => {})
+  }, [])
+  const [newsClosed, setNewsClosed] = useState(false)
+  const showNews = !tourOpen && !newsClosed && version !== '' && user.seenVersion !== version && hasNews(version)
+  const closeNews = () => {
+    setNewsClosed(true)
+    void api_<{ user: User }>('/api/me', 'PATCH', { seenVersion: true }).then((r) => onUserChange(r.user), () => {})
   }
   const logout = async () => {
     try {
@@ -564,6 +576,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         {panel === 'settings' && <SettingsPanel api={api} />}
       </main>
       {shareOpen && <ShareDialog project={api.project} onClose={() => setShareOpen(false)} onChanged={loadShares} />}
+      {showNews && <WhatsNew version={version} onClose={closeNews} />}
       {tourOpen && <Tour admin={user.role === 'admin'} onClose={closeTour} />}
       {ideasOpen && <IdeasOverlay api={api} onClose={() => setIdeasOpen(false)} onDone={notify} />}
       {toast && <div className="toast" role="status">{toast}</div>}

@@ -2,7 +2,7 @@
 // (par exemple le seul admin a oublié son mot de passe).
 //
 //   docker exec lookout lookout-reset            → liste les comptes
-//   docker exec lookout lookout-reset camille      → mot de passe provisoire pour camille
+//   docker exec lookout lookout-reset camille    → mot de passe provisoire pour camille
 //
 // Le mot de passe provisoire est à changer à la connexion suivante.
 // Les sessions ouvertes de ce compte sont fermées.

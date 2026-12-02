@@ -1,0 +1,45 @@
+// La fenêtre « Nouveautés » : elle s'ouvre une fois après une mise à jour.
+// Le serveur retient, pour chaque compte, la dernière version vue.
+// Pour une nouvelle version : ajoute ses nouveautés dans NEWS (et leur
+// traduction dans en.ts), en plus du CHANGELOG.
+
+import { t } from '../lib/i18n'
+
+const NEWS: Record<string, () => string[]> = {
+  '1.1.0': () => [
+    t('Partage : confie un projet à un autre compte, en lecture seule ou en lecture et écriture.'),
+    t('Mot de passe oublié : un lien par e-mail, ou la commande de secours lookout-reset.'),
+    t('Tes versions et tes fonds sonores sont gardés sur le serveur : tu les retrouves sur tous tes appareils.'),
+    t('Sauvegardes : une copie part toute seule sur un stockage WebDAV (NAS, Nextcloud…).'),
+    t('Renommer une fiche la renomme partout dans tes textes.'),
+    t('Tape @ et un nom nouveau pour créer la fiche sans quitter ton texte.'),
+    t('Fermer un projet : l\'archiver pour plus tard, ou le supprimer.'),
+    t('Thème sombre, et un vrai affichage sur téléphone et tablette.'),
+    t('Un tutoriel de prise en main, à revoir quand tu veux depuis ton menu.'),
+  ],
+}
+
+export const hasNews = (version: string) => Boolean(NEWS[version])
+
+export function WhatsNew({ version, onClose }: { version: string; onClose: () => void }) {
+  const items = NEWS[version]?.() ?? []
+  return (
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        className="dialog whatsNew"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('Nouveautés de la version {v}', { v: version })}
+        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') onClose() }}
+      >
+        <h2>{t('Nouveautés de la version {v}', { v: version })}</h2>
+        <ul>
+          {items.map((x) => <li key={x}>{x}</li>)}
+        </ul>
+        <div className="dialogBtns">
+          <button className="primary" autoFocus onClick={onClose}>{t('C\'est parti')}</button>
+        </div>
+      </div>
+    </div>
+  )
+}

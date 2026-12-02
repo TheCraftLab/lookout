@@ -14,12 +14,14 @@ Lookout efface tout sauf la phrase que tu écris. Autour, tu gardes tout ton uni
 - Focus sur la phrase ou le paragraphe en cours, mode machine à écrire, interface qui disparaît quand tu tapes
 - Markdown léger, projets découpés en chapitres, compteur de mots et mots du jour
 - Minuteur de séance et objectif de mots, fond sonore (tes fichiers audio ou une playlist YouTube)
-- Historique des versions de chaque chapitre, import `.txt` `.md` `.docx`, export `.txt` `.md` `.docx` `.pdf` `.html`
+- Thème clair ou sombre, marche sur téléphone et tablette (s'installe sur l'écran d'accueil)
+- Historique des versions de chaque chapitre, gardé sur le serveur, import `.txt` `.md` `.docx`, export `.txt` `.md` `.docx` `.pdf` `.html`
 
 **L'univers**
 - Fiches personnages, lieux, objets, événements et glossaire, avec image et relations
 - Noms (et prénoms) reconnus dans le texte : Ctrl+clic ouvre la fiche à côté du texte
-- `@` pour insérer le nom d'une fiche, « qui apparaît dans ce chapitre », apparitions dans tous les chapitres
+- `@` pour insérer le nom d'une fiche (ou en créer une), « qui apparaît dans ce chapitre », apparitions dans tous les chapitres
+- Renommer une fiche change son nom partout dans ton texte
 - Un univers partagé par plusieurs projets (un roman et un scénario de jeu, par exemple)
 
 **Structurer et relire**
@@ -29,7 +31,9 @@ Lookout efface tout sauf la phrase que tu écris. Autour, tu gardes tout ton uni
 
 **Auto-hébergement**
 - Plusieurs comptes par serveur, chacun ses textes ; le premier compte est l'admin
-- Un seul fichier SQLite, sauvegarde chaque nuit (30 gardées), restauration depuis l'appli, export et import d'un compte
+- Partager un projet avec un autre compte, en lecture seule ou en lecture et écriture
+- Mot de passe oublié : lien par e-mail, ou commande de secours pour l'admin
+- Un seul fichier SQLite, sauvegarde chaque nuit (30 gardées), copiée sur un stockage WebDAV si tu veux, restauration depuis l'appli, export et import d'un compte
 - Marche hors ligne un moment : les modifications restent dans le navigateur et partent au retour du serveur
 - Interface en français et en anglais
 

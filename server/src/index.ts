@@ -125,8 +125,9 @@ async function createUser(
   }
   const lang = LANGS.includes(o.lang as string) ? (o.lang as string) : getSetting('default_lang', 'fr')
   const r = getDb()
-    .prepare('INSERT INTO users (name, login, pass_hash, role, lang, must_change, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(name, login, await hashPassword(o.password), o.role, lang, o.mustChange ? 1 : 0, nowIso())
+    // seen_version : un compte neuf n'a pas besoin de la fenêtre « Nouveautés ».
+    .prepare('INSERT INTO users (name, login, pass_hash, role, lang, must_change, created_at, seen_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(name, login, await hashPassword(o.password), o.role, lang, o.mustChange ? 1 : 0, nowIso(), VERSION)
   return Number(r.lastInsertRowid)
 }
 
@@ -176,7 +177,10 @@ app.patch('/api/me', requireUser, (req, res) => {
     if (email && !validEmail(email)) return bad(res, 'bad_email')
   }
   const tourDone = typeof req.body?.tourDone === 'boolean' ? (req.body.tourDone ? 1 : 0) : u.tour_done
-  getDb().prepare('UPDATE users SET name = ?, lang = ?, email = ?, tour_done = ? WHERE id = ?').run(name, lang, email, tourDone, u.id)
+  const seenVersion = req.body?.seenVersion === true ? VERSION : u.seen_version // « j'ai vu les nouveautés »
+  getDb()
+    .prepare('UPDATE users SET name = ?, lang = ?, email = ?, tour_done = ?, seen_version = ? WHERE id = ?')
+    .run(name, lang, email, tourDone, seenVersion, u.id)
   res.json({ user: publicUser(userById(u.id)!) })
 })
 

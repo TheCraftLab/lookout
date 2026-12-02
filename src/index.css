@@ -574,3 +574,6 @@ a.chip.primary { color: var(--on-accent); }
 .linkBtn:hover { text-decoration: underline; }
 .lockBar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; text-align: center; }
 .body { position: relative; }
+.whatsNew { width: min(560px, calc(100% - 32px)); }
+.whatsNew ul { margin: 0 0 14px; padding-left: 20px; line-height: 1.5; }
+.whatsNew li { margin: 0 0 6px; }

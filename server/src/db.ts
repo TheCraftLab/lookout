@@ -24,6 +24,7 @@ export type User = {
   last_seen: string | null
   email: string // pour « Mot de passe oublié ? » (peut rester vide)
   tour_done: number // 1 = le tutoriel a été vu (ou passé)
+  seen_version: string // dernière version dont la fenêtre « Nouveautés » a été vue
 }
 
 // Les tables. « IF NOT EXISTS » : on peut relancer sans rien casser.
@@ -75,6 +76,7 @@ export function openDb() {
   const cols = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name)
   if (!cols.includes('email')) db.exec("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
   if (!cols.includes('tour_done')) db.exec('ALTER TABLE users ADD COLUMN tour_done INTEGER NOT NULL DEFAULT 0')
+  if (!cols.includes('seen_version')) db.exec("ALTER TABLE users ADD COLUMN seen_version TEXT NOT NULL DEFAULT ''")
 }
 
 export const getDb = () => db
@@ -113,4 +115,5 @@ export const publicUser = (u: User) => ({
   lastSeen: u.last_seen,
   email: u.email ?? '',
   tourDone: u.tour_done === 1,
+  seenVersion: u.seen_version ?? '',
 })

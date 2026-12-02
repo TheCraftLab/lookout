@@ -107,6 +107,12 @@ describe('comptes', () => {
     const c = await lea('/api/me/password', { method: 'POST', body: { current: leaPassword, next: 'nouveaumotdepasse' } })
     assert.equal(c.status, 200)
   })
+  test('un compte neuf ne reçoit pas la fenêtre « Nouveautés »', async () => {
+    const version = (await lea('/api/health')).data.version
+    assert.equal((await lea('/api/me')).data.user.seenVersion, version)
+    const r = await lea('/api/me', { method: 'PATCH', body: { seenVersion: true } })
+    assert.equal(r.data.user.seenVersion, version)
+  })
   test("Léa n'a pas accès à l'administration", async () => {
     assert.equal((await lea('/api/admin/users')).status, 403)
   })

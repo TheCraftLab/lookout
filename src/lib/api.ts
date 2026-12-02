@@ -13,6 +13,7 @@ export type User = {
   lastSeen: string | null
   email: string
   tourDone: boolean
+  seenVersion: string // dernière version dont on a vu les nouveautés
 }
 export type Health = { ok: boolean; version: string; needsSetup: boolean; openRegistration: boolean; defaultLang: 'fr' | 'en'; mailEnabled: boolean }
 
