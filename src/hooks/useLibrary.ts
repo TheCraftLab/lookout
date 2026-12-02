@@ -15,6 +15,7 @@ import {
   type ProjectGoal,
   type Settings,
   type Universe,
+  type ExerciseConstraint,
 } from '../types'
 import { newUniverse, normalizeLibrary } from '../lib/migrate'
 import { newId, prepareLibrary, saveLibrary, today } from '../lib/storage'
@@ -172,6 +173,51 @@ export function useLibrary(initial: Library) {
 
   const deleteProject = (id: string) =>
     setLib((l) => leaveProject({ ...l, projects: l.projects.filter((p) => p.id !== id), deleted: [...l.deleted, id] }, id))
+
+  // ---- Exercices d'écriture ----
+  // Les contraintes arrivent en texte, une par ligne. En modifiant un énoncé,
+  // une contrainte déjà cochée qui reste la même garde sa coche.
+  const toConstraints = (lines: string[], before: ExerciseConstraint[] = []): ExerciseConstraint[] =>
+    lines
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((text) => before.find((c) => c.text === text) ?? { id: newId(), text, done: false })
+  type ExerciseForm = { title: string; premise: string; constraints: string[]; work: string; words: number; deadline: string }
+  const addExercise = (f: ExerciseForm) => {
+    const c = makeChapter(t('Chapitre 1'))
+    const p: Project = {
+      id: newId(), name: f.title.trim() || t('Nouvel exercice'), chapters: [c], universeId: universe.id,
+      goal: { words: f.words, deadline: f.deadline }, history: {}, archived: false,
+      exercise: { premise: f.premise.trim(), constraints: toConstraints(f.constraints), work: f.work.trim(), done: false, createdAt: Date.now() },
+    }
+    setLib((l) => ({ ...l, projects: [...l.projects, p], currentProjectId: p.id, currentChapterId: c.id }))
+  }
+  // Modifier l'énoncé (ou faire d'un projet existant un exercice)
+  const setExercise = (id: string, f: ExerciseForm) =>
+    setLib((l) =>
+      updateProject(l, id, (p) => ({
+        ...p,
+        name: f.title.trim() || p.name,
+        goal: { words: f.words, deadline: f.deadline },
+        exercise: {
+          premise: f.premise.trim(),
+          constraints: toConstraints(f.constraints, p.exercise?.constraints),
+          work: f.work.trim(),
+          done: p.exercise?.done ?? false,
+          createdAt: p.exercise?.createdAt ?? Date.now(),
+        },
+      })),
+    )
+  const toggleConstraint = (projectId: string, constraintId: string) =>
+    setLib((l) =>
+      updateProject(l, projectId, (p) =>
+        p.exercise
+          ? { ...p, exercise: { ...p.exercise, constraints: p.exercise.constraints.map((c) => (c.id === constraintId ? { ...c, done: !c.done } : c)) } }
+          : p,
+      ),
+    )
+  const setExerciseDone = (id: string, done: boolean) =>
+    setLib((l) => updateProject(l, id, (p) => (p.exercise ? { ...p, exercise: { ...p.exercise, done } } : p)))
 
   const renameProject = (id: string, name: string) =>
     setLib((l) => updateProject(l, id, (p) => ({ ...p, name })))
@@ -345,6 +391,10 @@ export function useLibrary(initial: Library) {
     moveChapter,
     addProject,
     renameProject,
+    addExercise,
+    setExercise,
+    toggleConstraint,
+    setExerciseDone,
     archiveProject,
     deleteProject,
     importChapters,

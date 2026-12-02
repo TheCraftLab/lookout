@@ -26,6 +26,7 @@ type Props = {
   selectRequest?: { start: number; end: number; key: number } | null
   sheetRef?: React.RefObject<HTMLDivElement | null>
   children?: ReactNode // éléments posés sur la feuille (notes en marge)
+  header?: ReactNode // posé au-dessus du texte, dans la même colonne (l'énoncé d'un exercice)
   mentions?: Mention[] // les fiches qu'on peut insérer en tapant « @ »
   // Créer une fiche depuis « @ » quand le nom tapé n'existe pas encore
   creatable?: { type: string; label: string; color: string }[]
@@ -36,7 +37,7 @@ type Props = {
 // Une fiche proposée après « @ ». « create » : la ligne « + Créer … ».
 export type Mention = { id: string; name: string; hint: string; color: string; search: string; create?: string }
 
-export function Editor({ content, focus, typewriter, onChange, onTyping, extraRanges, noDim, onCtrlClick, onSelectionChange, selectRequest, sheetRef, children, mentions, creatable, onCreateEntry, readOnly }: Props) {
+export function Editor({ content, focus, typewriter, onChange, onTyping, extraRanges, noDim, onCtrlClick, onSelectionChange, selectRequest, sheetRef, children, header, mentions, creatable, onCreateEntry, readOnly }: Props) {
   const [caret, setCaret] = useState(content.length)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const caretRef = useRef<HTMLSpanElement>(null)
@@ -117,6 +118,7 @@ export function Editor({ content, focus, typewriter, onChange, onTyping, extraRa
 
   return (
     <div className={`scroller${typewriter ? ' typewriter' : ''}`} ref={scrollerRef}>
+      {header && <div className="sheetHead">{header}</div>}
       <div className="sheet" ref={sheetRef} data-tour="sheet">
         <div className="mirror" aria-hidden="true">
           {nodes}

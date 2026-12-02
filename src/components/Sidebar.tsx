@@ -12,12 +12,13 @@ import { CloseProjectDialog } from './CloseProjectDialog'
 import type { MyShare, SharedWithMe } from '../lib/shares'
 import { PopMenu } from './PopMenu'
 import { IconPencil } from './Icons'
+import { daysLabel, exerciseProgress } from '../lib/exercise'
 
 // Une demande qui vient d'ailleurs (la palette de commandes) : renommer ou
 // fermer le projet ouvert. « key » change à chaque demande.
 export type SideRequest = { kind: 'rename' | 'close'; key: number } | null
 
-type Section = 'chapitres' | 'projets' | 'partages' | 'univers'
+type Section = 'chapitres' | 'exercices' | 'projets' | 'partages' | 'univers'
 const FOLD_KEY = 'lookout.folded'
 function readFolded(): Section[] {
   try {
@@ -40,9 +41,11 @@ type Props = {
   onOpenShared: (s: SharedWithMe) => void
   onGoal: () => void // ouvre le Plan, où se règle l'objectif du projet
   request: SideRequest
+  onNewExercise: () => void
+  onEditExercise: (projectId: string) => void // modifier l'énoncé (ou faire d'un projet un exercice)
 }
 
-export function Sidebar({ api, view, univType, onOpenUniverse, onWrite, shares, withMe, openShared, onShare, onOpenShared, onGoal, request }: Props) {
+export function Sidebar({ api, view, univType, onOpenUniverse, onWrite, shares, withMe, openShared, onShare, onOpenShared, onGoal, request, onNewExercise, onEditExercise }: Props) {
   const { lib, project, chapter } = api
   const [editing, setEditing] = useState<string | null>(null) // id en cours de renommage
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -85,8 +88,20 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite, shares, 
   )
   const shared = shares.some((s) => s.projectId === project.id)
   // Les actions d'un projet, dans son menu « ⋯ »
-  const projectItems = (id: string) => [
+  const projectItems = (id: string) => {
+    const ex = lib.projects.find((p) => p.id === id)?.exercise
+    return [
     { label: t('Renommer'), onClick: () => setEditing(id) },
+    ...(ex
+      ? [
+          { label: t('Modifier l\'énoncé…'), onClick: () => onEditExercise(id) },
+          ex.done
+            ? { label: t('Reprendre l\'exercice'), onClick: () => api.setExerciseDone(id, false) }
+            : { label: t('Marquer l\'exercice comme fait'), onClick: () => api.setExerciseDone(id, true) },
+        ]
+      : id === project.id
+        ? [{ label: t('En faire un exercice…'), onClick: () => onEditExercise(id) }]
+        : []),
     ...(id === project.id
       ? [
           { label: t('Partager…'), onClick: onShare },
@@ -97,6 +112,11 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite, shares, 
     { label: t('Archiver'), onClick: () => api.archiveProject(id, true) },
     { label: t('Supprimer…'), onClick: () => setClosing(id), danger: true },
   ]
+  }
+  const exercises = lib.projects
+    .filter((p) => p.exercise && !p.archived)
+    .sort((a, b) => Number(a.exercise!.done) - Number(b.exercise!.done))
+  const plainProjects = lib.projects.filter((p) => !p.archived && !p.exercise)
 
   return (
     <aside className="side" data-tour="side">
@@ -154,10 +174,39 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite, shares, 
       <button className="add" onClick={api.addChapter}>{t('+ Nouveau chapitre')}</button>
       </>)}
 
-      {head('projets', t('Projets'), lib.projects.filter((p) => !p.archived).length)}
+      {head('exercices', t('Exercices'), exercises.length)}
+      {isOpen('exercices') && (<>
+      <ul className="chapters exercises">
+        {exercises.map((p) => {
+          const pr = exerciseProgress(p)
+          const done = p.exercise!.done
+          return (
+            <li key={p.id} className={`withClose${p.id === project.id ? ' on' : ''}${done ? ' exDone' : ''}`}>
+              {editing === p.id && p.id !== project.id ? (
+                <InlineInput value={p.name} onDone={(v) => { api.renameProject(p.id, v); setEditing(null) }} />
+              ) : (
+                <>
+                  <button className="chap exItem" onClick={() => { api.selectProject(p.id); onWrite() }}>
+                    <span className="exLine">
+                      <span>{p.name}</span>
+                      <span className={`n${done ? ' ok' : ''}`}>{done ? t('✓ fait') : daysLabel(pr.daysLeft)}</span>
+                    </span>
+                    {!done && pr.goal > 0 && <i className="exBar" title={`${pr.words} / ${pr.goal}`}><b style={{ width: `${pr.pct}%` }} /></i>}
+                  </button>
+                  <PopMenu label={t('Actions du projet {name}', { name: p.name })} className="sm rowMenu" items={projectItems(p.id)} />
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <button className="add" onClick={onNewExercise}>{t('+ Nouvel exercice')}</button>
+      </>)}
+
+      {head('projets', t('Projets'), plainProjects.length)}
       {isOpen('projets') && (<>
       <ul className="chapters">
-        {lib.projects.filter((p) => !p.archived).map((p) => (
+        {plainProjects.map((p) => (
           <li key={p.id} className={`withClose${p.id === project.id ? ' on' : ''}`}>
             {editing === p.id && p.id !== project.id ? (
               <InlineInput value={p.name} onDone={(v) => { api.renameProject(p.id, v); setEditing(null) }} />

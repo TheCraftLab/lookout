@@ -30,6 +30,17 @@ export type ProjectGoal = {
   deadline: string // "2027-06-30", ou vide
 }
 
+// Un exercice d'écriture : l'énoncé de départ, affiché au-dessus du texte.
+// L'objectif de mots et la date limite sont ceux du projet (goal).
+export type ExerciseConstraint = { id: string; text: string; done: boolean }
+export type Exercise = {
+  premise: string // le point de départ
+  constraints: ExerciseConstraint[] // à cocher au fil de l'écriture
+  work: string // ce qu'on veut travailler
+  done: boolean // exercice terminé
+  createdAt: number
+}
+
 export type Project = {
   id: string
   name: string
@@ -38,6 +49,7 @@ export type Project = {
   goal: ProjectGoal
   history: Record<string, number> // nombre de mots du projet, jour par jour
   archived: boolean // rangé dans « Projets archivés » : gardé, mais hors de la liste
+  exercise?: Exercise // présent seulement si ce projet est un exercice
 }
 
 // ---------- L'univers fictif ----------

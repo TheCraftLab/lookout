@@ -12,6 +12,8 @@ import { formatClock, useSession } from './hooks/useSession'
 import { Editor } from './components/Editor'
 import { Sidebar, type SideRequest } from './components/Sidebar'
 import { CommandPalette } from './components/CommandPalette'
+import { ExerciseDialog } from './components/ExerciseDialog'
+import { BriefCard } from './components/BriefCard'
 import type { Command } from './lib/commands'
 import { PopMenu } from './components/PopMenu'
 import { IconCards, IconCheck, IconClock, IconNote, IconSearch, Logo } from './components/Icons'
@@ -88,6 +90,8 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   // La palette de commandes (Ctrl+P) et les demandes qu'elle fait à la colonne de gauche
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [sideRequest, setSideRequest] = useState<SideRequest>(null)
+  // La fenêtre d'un exercice : « new » pour en créer un, sinon l'id du projet dont on modifie l'énoncé
+  const [exDialog, setExDialog] = useState<'new' | string | null>(null)
   const [logoutWarn, setLogoutWarn] = useState(false)
   // Le tutoriel s'ouvre tout seul la première fois, sur chaque compte.
   const [tourOpen, setTourOpen] = useState(!user.tourDone)
@@ -379,6 +383,13 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
       { id: 'goal', group: gProj, label: t('Objectif du projet…'), run: () => setView('plan') },
       { id: 'newchap', group: gProj, label: t('Nouveau chapitre'), run: () => { api.addChapter(); setView('write') } },
       { id: 'newproj', group: gProj, label: t('Nouveau projet'), run: () => { api.addProject(); setView('write') } },
+      { id: 'newex', group: gProj, label: t('Nouvel exercice'), words: 'exercice exercise', run: () => setExDialog('new') },
+      { id: 'brief', group: gProj, label: api.project.exercise ? t('Modifier l\'énoncé…') : t('En faire un exercice…'), words: 'exercice enonce brief', run: () => setExDialog(api.project.id) },
+      ...(api.project.exercise
+        ? [api.project.exercise.done
+            ? { id: 'exdone', group: gProj, label: t('Reprendre l\'exercice'), run: () => api.setExerciseDone(api.project.id, false) }
+            : { id: 'exdone', group: gProj, label: t('Marquer l\'exercice comme fait'), run: () => api.setExerciseDone(api.project.id, true) }]
+        : []),
       { id: 'close', group: gProj, label: t('Archiver ou supprimer le projet…'), run: () => setSideRequest({ kind: 'close', key: Date.now() }) },
       { id: 'v-write', group: gGo, label: t('Écrire'), hint: t('vue'), run: () => setView('write') },
       { id: 'v-plan', group: gGo, label: t('Plan'), hint: t('vue'), run: () => setView('plan') },
@@ -427,6 +438,8 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         onOpenShared={(s) => { setOpenShared(`${s.ownerId}/${s.projectId}`); setView('partage'); setSideOpen(false) }}
         onGoal={() => { setView('plan'); setSideOpen(false) }}
         request={sideRequest}
+        onNewExercise={() => { setExDialog('new'); setSideOpen(false) }}
+        onEditExercise={(id) => { setExDialog(id); setSideOpen(false) }}
       />
       {sideOpen && <div className="sideShade" onClick={() => setSideOpen(false)} />}
       <main className="main">
@@ -544,6 +557,14 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
                 notify(t('Fiche « {name} » créée. Tu pourras la remplir dans Univers.', { name }))
               }}
               sheetRef={sheetRef}
+              header={api.project.exercise && (
+                <BriefCard
+                  key={api.project.id}
+                  project={api.project}
+                  onToggle={(c) => api.toggleConstraint(api.project.id, c)}
+                  onEdit={() => setExDialog(api.project.id)}
+                />
+              )}
               onSelectionChange={(start, end) => {
                 selection.current = { start, end }
                 setHasSelection(end > start)
@@ -668,6 +689,18 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
       {shareOpen && <ShareDialog project={api.project} onClose={() => setShareOpen(false)} onChanged={loadShares} />}
       {showNews && <WhatsNew version={version} onClose={closeNews} />}
       {tourOpen && <Tour admin={user.role === 'admin'} onClose={closeTour} />}
+      {exDialog && (
+        <ExerciseDialog
+          project={exDialog === 'new' ? undefined : api.lib.projects.find((p) => p.id === exDialog)}
+          onCancel={() => setExDialog(null)}
+          onSave={(f) => {
+            if (exDialog === 'new') api.addExercise(f)
+            else api.setExercise(exDialog, f)
+            setExDialog(null)
+            setView('write')
+          }}
+        />
+      )}
       {paletteOpen && <CommandPalette commands={buildCommands()} onClose={() => setPaletteOpen(false)} />}
       {ideasOpen && <IdeasOverlay api={api} onClose={() => setIdeasOpen(false)} onDone={notify} />}
       {toast && <div className="toast" role="status">{toast}</div>}

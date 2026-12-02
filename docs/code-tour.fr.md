@@ -16,6 +16,7 @@ Le code de Lookout est commenté en français, pour qu'on puisse l'apprendre en 
 | `components/Sidebar.tsx` | Projets, chapitres et types de fiches, en sections repliables |
 | `components/CommandPalette.tsx` et `lib/commands.ts` | La palette de commandes (Ctrl+P) et sa recherche sans accents |
 | `components/PopMenu.tsx` | Les petits menus « ⋯ » |
+| `lib/exercise.ts`, `components/BriefCard.tsx`, `components/ExerciseDialog.tsx` | Les exercices d'écriture : progression, énoncé épinglé, formulaire |
 | `App.tsx` | Assemble l'éditeur, les pages et les raccourcis |
 | `Root.tsx` | Avant l'éditeur : premier lancement, connexion, chargement des textes |
 | `lib/api.ts`, `lib/sync.ts`, `hooks/useSync.ts` | Parler au serveur, envoyer les textes, fusionner en cas de conflit |

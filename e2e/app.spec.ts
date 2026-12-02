@@ -284,3 +284,29 @@ test('palette de commandes : renommer le projet sans chercher où', async ({ pag
   await page.keyboard.press('Escape')
   await expect(page.locator('.palette')).toHaveCount(0)
 })
+
+test("exercice d'écriture : l'énoncé reste au-dessus du texte", async ({ page }) => {
+  await login(page)
+  await showTools(page)
+  await page.click('text=+ Nouvel exercice')
+  const dialog = page.locator('.exerciseDialog')
+  await dialog.getByLabel('Titre').fill("L'escalier")
+  await dialog.getByLabel('Point de départ').fill('Quelqu\'un descend un escalier qui ne finit pas.')
+  await dialog.getByLabel('Contraintes (une par ligne)').fill('Un seul lieu\nÀ la première personne')
+  await dialog.getByLabel('Objectif de mots').fill('4000')
+  await dialog.getByRole('button', { name: "Créer l'exercice" }).click()
+  // Le projet est créé et ouvert, l'énoncé est au-dessus du texte
+  await expect(page.locator('.proj')).toHaveText("L'escalier")
+  const brief = page.locator('.brief')
+  await expect(brief).toContainText('Quelqu\'un descend un escalier')
+  await expect(brief).toContainText('0 / 2 contraintes')
+  await brief.getByLabel('Un seul lieu').check()
+  await expect(brief).toContainText('1 / 2 contraintes')
+  // Replier en une ligne
+  await page.click('.briefTitle')
+  await expect(brief).not.toContainText('Point de départ')
+  // Il apparaît dans la partie Exercices, pas dans Projets
+  await expect(page.locator('.exercises')).toContainText("L'escalier")
+  // Et c'est bien enregistré sur le serveur
+  await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).toContain('"premise":"Quelqu\'un descend un escalier qui ne finit pas."')
+})
