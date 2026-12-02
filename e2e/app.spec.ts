@@ -8,6 +8,11 @@ const showTools = async (page: Page) => {
   await page.mouse.move(10, 10)
   await page.mouse.move(400, 300)
 }
+// Ouvre le menu « ⋯ » de la barre du haut (outils plus rares).
+const openMore = async (page: Page) => {
+  await showTools(page)
+  await page.click('button[aria-label="Plus d\'outils"]')
+}
 
 test('premier lancement : création du compte admin', async ({ page }) => {
   await page.goto('/')
@@ -126,8 +131,8 @@ test('renommer une fiche la renomme dans tout le texte', async ({ page }) => {
 
 test('thème sombre', async ({ page }) => {
   await login(page)
-  await showTools(page)
-  await page.click('.tools >> text=Réglages')
+  await openMore(page)
+  await page.click('.menu >> text=Réglages')
   await page.click('.panel >> text=Sombre')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.screenshot({ path: 'test-results/theme-sombre.png' })
@@ -145,8 +150,8 @@ test('les versions sont gardées sur le serveur', async ({ page, browser }) => {
   // Sur un autre appareil, la version est là
   const other = await (await browser.newContext()).newPage()
   await login(other)
-  await showTools(other)
-  await other.click('.tools >> text=Versions')
+  await openMore(other)
+  await other.click('.menu >> text=Versions du chapitre')
   await expect(other.locator('.versions')).toContainText('Ctrl+S')
 })
 
@@ -171,6 +176,7 @@ test('sur téléphone : tiroir des chapitres et menu des outils', async ({ brows
   await page.tap('.toolsToggle')
   await expect(page.locator('.tools.open')).toBeVisible()
   await page.screenshot({ path: 'test-results/mobile-outils.png' })
+  await page.tap('.tools.open button[aria-label="Plus d\'outils"]')
   await page.tap('.tools.open >> text=Réglages')
   await expect(page.locator('.tools.open')).toHaveCount(0)
   await expect(page.locator('.panel')).toBeInViewport()
@@ -196,12 +202,14 @@ test('fermer un projet : archiver, rouvrir, puis supprimer', async ({ page }) =>
   await login(page)
   await showTools(page)
   await page.click('text=+ Nouveau projet')
-  await page.dblclick('.proj')
+  // Renommer avec le crayon, visible à côté du nom
+  await page.click('button[aria-label="Renommer le projet"]')
   await page.fill('.side input.inline', 'Essai')
   await page.keyboard.press('Enter')
-  // Archiver
-  await page.click('button[aria-label="Fermer le projet Essai"]')
-  await page.locator('.dialog').getByRole('button', { name: 'Archiver', exact: true }).click()
+  await expect(page.locator('.proj')).toHaveText('Essai')
+  // Archiver depuis le menu « ⋯ » du projet
+  await page.click('.projHead button[aria-label="Actions du projet"]')
+  await page.click('.menu >> text=Archiver')
   await expect(page.locator('.side')).toContainText('Projets archivés (1)')
   await expect(page.locator('.proj')).not.toHaveText('Essai')
   // Rouvrir
@@ -209,7 +217,8 @@ test('fermer un projet : archiver, rouvrir, puis supprimer', async ({ page }) =>
   await page.click('.archived >> text=Essai')
   await expect(page.locator('.proj')).toHaveText('Essai')
   // Supprimer : il faut retaper le nom
-  await page.click('button[aria-label="Fermer le projet Essai"]')
+  await page.click('button[aria-label="Actions du projet Essai"]')
+  await page.click('.menu >> text=Supprimer…')
   await page.click('text=Supprimer définitivement…')
   const del = page.locator('.dialog >> text=Supprimer pour de bon')
   await expect(del).toBeDisabled()
@@ -251,4 +260,27 @@ test('partager un projet en écriture avec un autre compte', async ({ page, brow
   await expect(page.locator('.lockBar')).toContainText('Léa écrit dans ce chapitre')
   await expect(page.locator('.body textarea')).toHaveAttribute('readonly', '')
   await expect(page.locator('.body textarea')).toHaveValue(/Léa ajoute une phrase\./)
+})
+
+test('palette de commandes : renommer le projet sans chercher où', async ({ page }) => {
+  await login(page)
+  await page.locator('textarea').click()
+  await page.keyboard.press('Control+p')
+  await expect(page.locator('.palette')).toBeVisible()
+  await page.keyboard.type('renom')
+  await expect(page.locator('.palItem')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.palette')).toHaveCount(0)
+  await page.fill('.side input.inline', 'Les signaux')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.proj')).toHaveText('Les signaux')
+  // Thème : sans accent, ça marche aussi
+  await page.keyboard.press('Control+p')
+  await page.keyboard.type('theme')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', /dark|light/)
+  // Échap ferme la palette sans rien faire
+  await page.keyboard.press('Control+p')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.palette')).toHaveCount(0)
 })

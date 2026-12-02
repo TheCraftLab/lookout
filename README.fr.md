@@ -11,7 +11,8 @@ Lookout efface tout sauf la phrase que tu écris. Autour, tu gardes tout ton uni
 ## Ce que fait Lookout
 
 **Écrire**
-- Focus sur la phrase ou le paragraphe en cours, mode machine à écrire, interface qui disparaît quand tu tapes
+- Focus sur la phrase ou le paragraphe en cours, mode machine à écrire, interface qui disparaît quand tu tapes (une fine ligne d'état reste)
+- Palette de commandes (Ctrl+P) : toutes les actions dans une seule liste où l'on cherche, avec leur raccourci
 - Markdown léger, projets découpés en chapitres, compteur de mots et mots du jour
 - Minuteur de séance et objectif de mots, fond sonore (tes fichiers audio ou une playlist YouTube)
 - Thème clair ou sombre, marche sur téléphone et tablette (s'installe sur l'écran d'accueil)

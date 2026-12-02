@@ -2,6 +2,28 @@
 
 All notable changes to Lookout. / Les changements de Lookout.
 
+## 1.2.0
+
+### English
+
+**New interface**
+- **Calmer top bar** in three groups: views (Write, Outline, World, Timeline) as tabs, the four writing panels (Cards, Search, Notes, Proofread) as icons, and the rarer tools (Ideas, Versions, Import, Export, Theme, Settings, Full screen) in one "⋯" menu.
+- **Command palette** (Ctrl+P, or the "Commands" button): every action in one list. Type a few letters, accents and case don't matter, Enter runs it. Shortcuts are shown next to each command.
+- **Rename a project** without hunting for it: a pencil next to its name, and a "⋯" menu on every project (rename, share, goal, archive, delete). Double-click still works.
+- **Sidebar sections fold** (Chapters, Projects, Shared with me, World), and Lookout remembers what you folded.
+- **Softer zen mode**: while you type, a thin line at the bottom keeps the save status, word count and timer; a hint at the top says how to bring the tools back.
+- Save status, word count, timer and session goal now live together in the bottom bar.
+
+### Français
+
+**Nouvelle interface**
+- **Barre du haut plus calme**, en trois groupes : les vues (Écrire, Plan, Univers, Chronologie) en onglets, les quatre panneaux d'écriture (Fiches, Chercher, Notes, Relecture) en icônes, et les outils plus rares (Idées, Versions, Importer, Exporter, Thème, Réglages, Plein écran) dans un menu « ⋯ ».
+- **Palette de commandes** (Ctrl+P, ou le bouton « Commandes ») : toutes les actions dans une seule liste. Tape quelques lettres, sans te soucier des accents ni des majuscules, Entrée lance. Le raccourci s'affiche à côté de chaque commande.
+- **Renommer un projet** sans chercher : un crayon à côté de son nom, et un menu « ⋯ » sur chaque projet (renommer, partager, objectif, archiver, supprimer). Le double-clic marche toujours.
+- **Les sections de la colonne de gauche se replient** (Chapitres, Projets, Partagés avec moi, Univers), et Lookout se souvient de ce qui est replié.
+- **Mode zen plus doux** : pendant que tu écris, une fine ligne en bas garde l'enregistrement, les mots et le minuteur ; un petit message en haut rappelle comment retrouver les outils.
+- L'enregistrement, les mots, le minuteur et l'objectif de séance sont réunis dans la barre du bas.
+
 ## 1.1.0
 
 ### English

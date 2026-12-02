@@ -11,7 +11,8 @@ Lookout fades everything except the sentence you are writing. Around it, you kee
 ## Features
 
 **Writing**
-- Focus on the current sentence or paragraph, typewriter scrolling, an interface that disappears while you type
+- Focus on the current sentence or paragraph, typewriter scrolling, an interface that disappears while you type (a thin status line stays)
+- Command palette (Ctrl+P): every action in one searchable list, with its shortcut
 - Light Markdown, projects split into chapters, word counts and daily words
 - Session timer and word goal, background sound (your audio files or a YouTube playlist)
 - Light and dark themes, works on phones and tablets (installable on the home screen)

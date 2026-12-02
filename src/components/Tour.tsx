@@ -11,14 +11,14 @@ type Step = { target?: string; title: string; text: string; adminOnly?: boolean 
 const STEPS: Step[] = [
   { title: 'Bienvenue dans Lookout', text: 'Lookout est fait pour écrire sans distraction : ton texte au centre, et tout ce qui touche à ton histoire (personnages, lieux, plan) à portée de main. Ce petit tour prend une minute.' },
   { target: 'sheet', title: 'Le focus', text: 'Tape ton texte : seule ta phrase reste nette, le reste s\'estompe et les outils se cachent. Bouge la souris pour les faire revenir. Échap les cache ou les montre.' },
-  { target: 'side', title: 'Projets et chapitres', text: 'À gauche : tes chapitres et tes projets. « + Nouveau chapitre » en ajoute un, un double-clic sur un titre le renomme, la croix d\'un projet le range dans les archives.' },
+  { target: 'side', title: 'Projets et chapitres', text: 'À gauche : tes chapitres et tes projets, en sections que tu peux replier. Le crayon renomme le projet ; « ⋯ » le partage, l\'archive ou le supprime.' },
   { target: 'univers', title: 'Ton univers', text: 'Crée une fiche pour un personnage, un lieu ou un objet. Son nom est ensuite reconnu dans le texte : Ctrl+clic dessus ouvre sa fiche.' },
   { target: 'sheet', title: 'Insérer avec @', text: 'Tape @ puis le début d\'un nom pour insérer une fiche. Si elle n\'existe pas encore, Lookout propose de la créer.' },
   { target: 'plan', title: 'Plan et objectif', text: 'Le Plan montre tes chapitres en cartes, avec un résumé et un statut. Tu peux y fixer un objectif de mots et une date.' },
   { target: 'notes', title: 'Notes et idées', text: 'Sélectionne un passage et fais Ctrl+M pour une note en marge. Une idée qui passe ? Ctrl+K la note sans quitter ton texte.' },
-  { target: 'save', title: 'Enregistrement', text: 'Tout part sur le serveur tout seul, même après une coupure : ici, tu vois où ça en est. Ctrl+S crée en plus une version du chapitre.' },
+  { target: 'save', title: 'Enregistrement', text: 'Tout part sur le serveur tout seul, même après une coupure : ici, en bas, tu vois où ça en est. Ctrl+S crée en plus une version du chapitre.' },
   { target: 'me', title: 'Pour l\'admin', text: 'Dans ton menu, Administration : créer les comptes des autres auteurs, gérer les sauvegardes et leur copie ailleurs, régler l\'envoi d\'e-mails.', adminOnly: true },
-  { title: 'C\'est parti', text: 'Raccourcis : Ctrl+S version, Ctrl+F chercher, Ctrl+M note, Ctrl+K idée, Échap outils. Tu peux revoir ce tour depuis ton menu (en haut à droite), « Revoir le tutoriel ».' },
+  { title: 'C\'est parti', text: 'Ctrl+P ouvre la palette : toutes les commandes au même endroit. Autres raccourcis : Ctrl+S version, Ctrl+F chercher, Ctrl+M note, Ctrl+K idée, Échap outils. Tu peux revoir ce tour depuis ton menu (en haut à droite).' },
 ]
 
 type Props = { admin: boolean; onClose: () => void }

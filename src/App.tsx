@@ -10,7 +10,11 @@ import { forgetCache } from './lib/storage'
 import type { Boot } from './Root'
 import { formatClock, useSession } from './hooks/useSession'
 import { Editor } from './components/Editor'
-import { Sidebar } from './components/Sidebar'
+import { Sidebar, type SideRequest } from './components/Sidebar'
+import { CommandPalette } from './components/CommandPalette'
+import type { Command } from './lib/commands'
+import { PopMenu } from './components/PopMenu'
+import { IconCards, IconCheck, IconClock, IconNote, IconSearch, Logo } from './components/Icons'
 import { UniversePage } from './components/UniversePage'
 import { EntryDrawer } from './components/EntryDrawer'
 import { EMPTY_SEARCH, SearchPanel, type SearchState } from './components/SearchPanel'
@@ -81,6 +85,9 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
     return () => clearInterval(id)
   }, [loadShares])
   const [toolsOpen, setToolsOpen] = useState(false)
+  // La palette de commandes (Ctrl+P) et les demandes qu'elle fait à la colonne de gauche
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [sideRequest, setSideRequest] = useState<SideRequest>(null)
   const [logoutWarn, setLogoutWarn] = useState(false)
   // Le tutoriel s'ouvre tout seul la première fois, sur chaque compte.
   const [tourOpen, setTourOpen] = useState(!user.tourDone)
@@ -282,6 +289,11 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         e.preventDefault()
         createNoteRef.current()
       }
+      // Ctrl+P : la palette de commandes (au lieu d'imprimer la page)
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault()
+        setPaletteOpen((o) => !o)
+      }
       // Ctrl+F : notre recherche (dans le texte, les projets et les fiches)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault()
@@ -349,6 +361,57 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   const goalPct = settings.goal > 0 ? Math.min(100, (session.sessionWords / settings.goal) * 100) : 0
   const soundLabel = settings.sound === 'youtube' ? 'YouTube' : soundName
 
+  // Thème : un seul geste pour passer de clair à sombre (et inversement)
+  const darkNow = settings.theme === 'sombre' || (settings.theme === 'systeme' && document.documentElement.dataset.theme === 'dark')
+  const flipTheme = () => api.setSettings({ theme: darkNow ? 'clair' : 'sombre' })
+
+  // ---- Toutes les commandes, pour la palette (Ctrl+P) ----
+  const buildCommands = (): Command[] => {
+    const gProj = t('Projet')
+    const gGo = t('Aller à')
+    const gWrite = t('Écrire')
+    const gFiles = t('Fichiers')
+    const gView = t('Affichage')
+    const write = (s: Side) => () => { setView('write'); setSide(s) }
+    const list: Command[] = [
+      { id: 'rename', group: gProj, label: t('Renommer le projet'), hint: api.project.name, run: () => { if (window.matchMedia('(max-width: 760px)').matches) setSideOpen(true); setSideRequest({ kind: 'rename', key: Date.now() }) } },
+      { id: 'share', group: gProj, label: t('Partager le projet…'), run: () => setShareOpen(true) },
+      { id: 'goal', group: gProj, label: t('Objectif du projet…'), run: () => setView('plan') },
+      { id: 'newchap', group: gProj, label: t('Nouveau chapitre'), run: () => { api.addChapter(); setView('write') } },
+      { id: 'newproj', group: gProj, label: t('Nouveau projet'), run: () => { api.addProject(); setView('write') } },
+      { id: 'close', group: gProj, label: t('Archiver ou supprimer le projet…'), run: () => setSideRequest({ kind: 'close', key: Date.now() }) },
+      { id: 'v-write', group: gGo, label: t('Écrire'), hint: t('vue'), run: () => setView('write') },
+      { id: 'v-plan', group: gGo, label: t('Plan'), hint: t('vue'), run: () => setView('plan') },
+      { id: 'v-univ', group: gGo, label: t('Univers'), hint: t('vue'), run: () => setView('univers') },
+      { id: 'v-frise', group: gGo, label: t('Chronologie'), hint: t('vue'), run: () => setView('frise') },
+      ...api.project.chapters
+        .filter((c) => c.id !== api.chapter.id)
+        .map((c) => ({ id: `c-${c.id}`, group: gGo, label: t('Chapitre : {name}', { name: c.title }), run: () => { api.selectChapter(c.id); setView('write') } })),
+      ...api.lib.projects
+        .filter((p) => !p.archived && p.id !== api.project.id)
+        .map((p) => ({ id: `p-${p.id}`, group: gGo, label: t('Projet : {name}', { name: p.name }), run: () => { api.selectProject(p.id); setView('write') } })),
+      { id: 'account', group: gGo, label: t('Mon compte'), run: () => openAccount('compte') },
+      ...(user.role === 'admin' ? [{ id: 'admin', group: gGo, label: t('Administration'), run: () => openAccount('comptes') }] : []),
+      { id: 'search', group: gWrite, label: t('Chercher et remplacer'), keys: 'Ctrl F', run: write('chercher') },
+      { id: 'cards', group: gWrite, label: t('Fiches du chapitre'), run: write('fiches') },
+      { id: 'notes', group: gWrite, label: t('Notes en marge'), run: write('notes') },
+      { id: 'note', group: gWrite, label: t('Ajouter une note'), hint: t('sur la sélection'), keys: 'Ctrl M', run: () => createNoteRef.current() },
+      { id: 'proof', group: gWrite, label: t('Relecture'), run: write('relecture') },
+      { id: 'idea', group: gWrite, label: t('Noter une idée'), keys: 'Ctrl K', run: () => setIdeasOpen(true) },
+      { id: 'timer', group: gWrite, label: t('Minuteur et objectif'), run: () => setPanel('session') },
+      { id: 'version', group: gFiles, label: t('Créer une version'), keys: 'Ctrl S', run: () => { saveNow(); snapshot('Ctrl+S'); notify(t('Enregistré, et version créée.')) } },
+      { id: 'versions', group: gFiles, label: t('Versions du chapitre'), run: () => setPanel('versions') },
+      { id: 'export', group: gFiles, label: t('Exporter…'), hint: '.docx .pdf .md', run: () => setPanel('export') },
+      { id: 'import', group: gFiles, label: t('Importer…'), run: () => setPanel('import') },
+      { id: 'theme', group: gView, label: darkNow ? t('Thème clair') : t('Thème sombre'), words: 'theme dark light', run: flipTheme },
+      { id: 'settings', group: gView, label: t('Réglages'), run: () => setPanel('settings') },
+      { id: 'full', group: gView, label: isFull ? t('Quitter le plein écran') : t('Plein écran'), keys: 'F11', run: () => void toggleFullscreen() },
+      { id: 'zen', group: gView, label: t('Mode zen'), hint: t('cache les outils'), keys: t('Échap'), run: () => { setView('write'); setTimeout(enterZen, 0) } },
+      { id: 'tour', group: gView, label: t('Revoir le tutoriel'), run: () => { setView('write'); setTourOpen(true) } },
+    ]
+    return list
+  }
+
   return (
     <div className={`app${zen ? ' zen' : ''}${sideOpen ? ' sideOpen' : ''}`}>
       <Sidebar
@@ -362,48 +425,72 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         openShared={openShared}
         onShare={() => setShareOpen(true)}
         onOpenShared={(s) => { setOpenShared(`${s.ownerId}/${s.projectId}`); setView('partage'); setSideOpen(false) }}
+        onGoal={() => { setView('plan'); setSideOpen(false) }}
+        request={sideRequest}
       />
       {sideOpen && <div className="sideShade" onClick={() => setSideOpen(false)} />}
       <main className="main">
         <header className="top">
           <button className="mobileOnly burger" aria-label={t('Chapitres et projets')} aria-expanded={sideOpen} onClick={() => setSideOpen((o) => !o)}>☰</button>
-          <span data-tour="save"><SaveLabel status={sync.status} at={sync.syncedAt} pending={api.saveState === 'pending'} /></span>
+          <span className="brand"><Logo /><span>Lookout</span></span>
+          <span className="spacer" />
           <button className="mobileOnly toolsToggle" aria-expanded={toolsOpen} onClick={() => setToolsOpen((o) => !o)}>{t('Outils')} ▾</button>
           <nav
             className={`tools${toolsOpen ? ' open' : ''}`}
+            aria-label={t('Outils')}
             // Petit écran : un choix dans le menu des outils le referme.
             onClick={(e) => {
               const b = (e.target as HTMLElement).closest('button')
-              if (b && !b.classList.contains('me')) setToolsOpen(false)
+              if (b && !b.classList.contains('me') && !b.hasAttribute('aria-haspopup')) setToolsOpen(false)
             }}
           >
-            <button aria-pressed={view === 'write'} onClick={() => setView('write')}>{t('Écrire')}</button>
-            <button aria-pressed={view === 'plan'} onClick={() => setView('plan')} data-tour="plan">{t('Plan')}</button>
-            <button aria-pressed={view === 'univers'} onClick={() => setView('univers')}>{t('Univers')}</button>
-            <button aria-pressed={view === 'frise'} onClick={() => setView('frise')}>{t('Chronologie')}</button>
+            {/* 1. Les grands écrans, en onglets */}
+            <span className="views" role="group" aria-label={t('Vues')}>
+              <button aria-pressed={view === 'write'} onClick={() => setView('write')}>{t('Écrire')}</button>
+              <button aria-pressed={view === 'plan'} onClick={() => setView('plan')} data-tour="plan">{t('Plan')}</button>
+              <button aria-pressed={view === 'univers'} onClick={() => setView('univers')}>{t('Univers')}</button>
+              <button aria-pressed={view === 'frise'} onClick={() => setView('frise')}>{t('Chronologie')}</button>
+            </span>
+            {/* 2. Les panneaux d'écriture, en icônes */}
             {view === 'write' && (
-              <>
-                <span className="sep" />
-                <button aria-pressed={side === 'fiches'} onClick={() => setSide((s) => (s === 'fiches' ? null : 'fiches'))}>{t('Fiches')}</button>
-                <button aria-pressed={side === 'chercher'} onClick={() => setSide((s) => (s === 'chercher' ? null : 'chercher'))} title="Ctrl+F">{t('Chercher')}</button>
-                <button data-tour="notes" aria-pressed={side === 'notes'} onClick={() => setSide((s) => (s === 'notes' ? null : 'notes'))} title={t('Ctrl+M sur un passage sélectionné')}>
-                  {t('Notes')}{api.chapter.notes.length > 0 ? ` (${api.chapter.notes.length})` : ''}
+              <span className="panes" role="group" aria-label={t('Panneaux d\'écriture')}>
+                <button className="ico" aria-pressed={side === 'fiches'} onClick={() => setSide((s) => (s === 'fiches' ? null : 'fiches'))} title={t('Fiches')} aria-label={t('Fiches')}>
+                  <IconCards /><span className="icoLbl">{t('Fiches')}</span>
                 </button>
-                <button aria-pressed={side === 'relecture'} onClick={() => setSide((s) => (s === 'relecture' ? null : 'relecture'))}>{t('Relecture')}</button>
-              </>
+                <button className="ico" aria-pressed={side === 'chercher'} onClick={() => setSide((s) => (s === 'chercher' ? null : 'chercher'))} title={`${t('Chercher')} · Ctrl+F`} aria-label={t('Chercher')}>
+                  <IconSearch /><span className="icoLbl">{t('Chercher')}</span>
+                </button>
+                <button className="ico" data-tour="notes" aria-pressed={side === 'notes'} onClick={() => setSide((s) => (s === 'notes' ? null : 'notes'))} title={`${t('Notes')} · ${t('Ctrl+M sur un passage sélectionné')}`} aria-label={t('Notes')}>
+                  <IconNote /><span className="icoLbl">{t('Notes')}</span>
+                  {api.chapter.notes.length > 0 && <span className="count">{api.chapter.notes.length}</span>}
+                </button>
+                <button className="ico" aria-pressed={side === 'relecture'} onClick={() => setSide((s) => (s === 'relecture' ? null : 'relecture'))} title={t('Relecture')} aria-label={t('Relecture')}>
+                  <IconCheck /><span className="icoLbl">{t('Relecture')}</span>
+                </button>
+              </span>
             )}
             <span className="sep" />
-            <button aria-pressed={ideasOpen} onClick={() => setIdeasOpen(true)} title="Ctrl+K">{t('Idées')}</button>
-            <button aria-pressed={panel === 'import'} onClick={() => toggle('import')}>{t('Importer')}</button>
-            <button aria-pressed={panel === 'export'} onClick={() => toggle('export')}>{t('Exporter')}</button>
-            <button aria-pressed={panel === 'versions'} onClick={() => toggle('versions')}>{t('Versions')}</button>
-            <button aria-pressed={panel === 'session'} onClick={() => toggle('session')}>{t('Minuteur')}</button>
-            <button aria-pressed={panel === 'settings'} onClick={() => toggle('settings')}>{t('Réglages')}</button>
-            <button onClick={toggleFullscreen}>{isFull ? t('Quitter le plein écran') : t('Plein écran')}</button>
+            {/* 3. Tout le reste : la palette, le menu « ⋯ », le compte */}
+            <button className="cmdBtn" onClick={() => setPaletteOpen(true)} title={t('Toutes les commandes')}>
+              <IconSearch size={16} /> <span className="cmdLbl">{t('Commandes')}</span> <kbd>Ctrl P</kbd>
+            </button>
+            <PopMenu
+              label={t('Plus d\'outils')}
+              items={[
+                { label: t('Idées'), keys: 'Ctrl K', onClick: () => setIdeasOpen(true) },
+                { label: t('Versions du chapitre'), onClick: () => toggle('versions') },
+                { label: t('Importer…'), onClick: () => toggle('import') },
+                { label: t('Exporter…'), onClick: () => toggle('export') },
+                'sep',
+                { label: darkNow ? t('Thème clair') : t('Thème sombre'), onClick: flipTheme },
+                { label: t('Réglages'), onClick: () => toggle('settings') },
+                { label: isFull ? t('Quitter le plein écran') : t('Plein écran'), keys: 'F11', onClick: toggleFullscreen },
+              ]}
+            />
             <span className="userMenu">
               <button className="me" data-tour="me" aria-expanded={menuOpen} onClick={() => { setMenuOpen((o) => !o); setLogoutWarn(false) }}>
                 <span className="avatar">{(user.name[0] ?? '?').toUpperCase()}</span>
-                {user.name} ▾
+                <span className="meName">{user.name}</span> ▾
               </button>
               {menuOpen && (
                 <div className="menu" role="menu">
@@ -557,15 +644,18 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         )}
 
         <footer className="bot">
-          <span>{api.chapter.title} · {countWords(api.chapter.content).toLocaleString(locale())} {t('mots · +')}{api.wordsToday.toLocaleString(locale())} {t('aujourd\'hui')}</span>
-          {settings.goal > 0 && (
-            <span className="goal">
-              {t('Séance')} {session.sessionWords} / {settings.goal}
-              <i><b style={{ width: `${goalPct}%` }} /></i>
-            </span>
-          )}
-          <button className={`clockBtn${session.running ? ' run' : ''}`} onClick={() => toggle('session')}>
-            ⏱ {formatClock(session.seconds)}{session.running ? '' : t(' (en pause)')}{session.running && soundLabel ? ` · ${soundLabel}` : ''}
+          <span data-tour="save"><SaveLabel status={sync.status} at={sync.syncedAt} pending={api.saveState === 'pending'} /></span>
+          <span className="words">{api.chapter.title} · {countWords(api.chapter.content).toLocaleString(locale())} {t('mots · +')}{api.wordsToday.toLocaleString(locale())} {t('aujourd\'hui')}</span>
+          <span className="spacer" />
+          {/* Le minuteur et l'objectif de la séance, dans un seul petit bloc */}
+          <button className={`clockBtn${session.running ? ' run' : ''}`} onClick={() => toggle('session')} title={t('Minuteur et objectif')}>
+            <IconClock /> {formatClock(session.seconds)}{session.running ? '' : t(' (en pause)')}{session.running && soundLabel ? ` · ${soundLabel}` : ''}
+            {settings.goal > 0 && (
+              <span className="goal">
+                <i><b style={{ width: `${goalPct}%` }} /></i>
+                {session.sessionWords} / {settings.goal} {t('mots')}
+              </span>
+            )}
           </button>
         </footer>
 
@@ -578,13 +668,14 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
       {shareOpen && <ShareDialog project={api.project} onClose={() => setShareOpen(false)} onChanged={loadShares} />}
       {showNews && <WhatsNew version={version} onClose={closeNews} />}
       {tourOpen && <Tour admin={user.role === 'admin'} onClose={closeTour} />}
+      {paletteOpen && <CommandPalette commands={buildCommands()} onClose={() => setPaletteOpen(false)} />}
       {ideasOpen && <IdeasOverlay api={api} onClose={() => setIdeasOpen(false)} onDone={notify} />}
       {toast && <div className="toast" role="status">{toast}</div>}
       {/* Lecteur YouTube : seulement pendant la séance, hors claude.ai */}
       {session.running && ytEmbed && (
         <iframe className="ytPlayer" src={ytEmbed} title={t('Playlist YouTube')} allow="autoplay; encrypted-media" />
       )}
-      <div className="hint">{t('Bouge la souris pour afficher les outils · Échap')}</div>
+      <div className="hint">{t('Bouge la souris ou appuie sur Échap pour retrouver les outils')}</div>
     </div>
   )
 }

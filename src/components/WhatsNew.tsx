@@ -6,6 +6,13 @@
 import { t } from '../lib/i18n'
 
 const NEWS: Record<string, () => string[]> = {
+  '1.2.0': () => [
+    t('Une barre du haut plus calme : les vues en onglets, les panneaux d\'écriture en icônes, le reste dans le menu « ⋯ ».'),
+    t('Ctrl+P ouvre la palette de commandes : tape ce que tu veux faire, Entrée lance.'),
+    t('Renommer un projet : un crayon à côté de son nom, et un menu « ⋯ » sur chaque projet.'),
+    t('Les sections de la colonne de gauche se replient, et Lookout s\'en souvient.'),
+    t('Mode zen plus doux : une fine ligne en bas garde l\'enregistrement, les mots et le minuteur.'),
+  ],
   '1.1.0': () => [
     t('Partage : confie un projet à un autre compte, en lecture seule ou en lecture et écriture.'),
     t('Mot de passe oublié : un lien par e-mail, ou la commande de secours lookout-reset.'),

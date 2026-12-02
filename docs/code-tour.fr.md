@@ -13,7 +13,9 @@ Le code de Lookout est commenté en français, pour qu'on puisse l'apprendre en 
 | `hooks/useLibrary.ts` | Toutes les données et les actions (ajouter un chapitre, une fiche...) |
 | `components/Editor.tsx` | Le cœur : le texte avec le focus (l'astuce des deux couches est expliquée en haut du fichier) |
 | `hooks/useZen.ts` | L'interface qui disparaît quand tu tapes |
-| `components/Sidebar.tsx` | Projets, chapitres et types de fiches |
+| `components/Sidebar.tsx` | Projets, chapitres et types de fiches, en sections repliables |
+| `components/CommandPalette.tsx` et `lib/commands.ts` | La palette de commandes (Ctrl+P) et sa recherche sans accents |
+| `components/PopMenu.tsx` | Les petits menus « ⋯ » |
 | `App.tsx` | Assemble l'éditeur, les pages et les raccourcis |
 | `Root.tsx` | Avant l'éditeur : premier lancement, connexion, chargement des textes |
 | `lib/api.ts`, `lib/sync.ts`, `hooks/useSync.ts` | Parler au serveur, envoyer les textes, fusionner en cas de conflit |
