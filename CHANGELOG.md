@@ -13,6 +13,10 @@ All notable changes to Lookout. / Les changements de Lookout.
 - Administration > Server status: a clear checklist for the admin (HTTPS, nightly backup, off-server copy, email, free disk space), each line green, orange or red with a link to the fix (#29).
 - "New version available": once a day the server reads the latest release number on GitHub (nothing else is sent). Admins see a link at the bottom of the sidebar, then the release notes and how to update. Can be turned off in Server status or with `LOOKOUT_UPDATE_CHECK=0`; beta images don't check (#30).
 
+- Compare two versions of a chapter: in the version history, "Compare" shows what was added and removed, word by word, between a version and now (or two versions) (#22).
+- Chapter status in the left column: a small coloured dot (idea, draft, to review, done), and a menu to change it on the open chapter (#23).
+- EPUB export, to reread on a phone or an e-reader: each chapter is an entry in the table of contents (#24).
+
 **Project**
 - Dependabot and CodeQL watch dependencies and code security (#28). Release notes are prepared from this changelog (#31).
 
@@ -32,6 +36,10 @@ All notable changes to Lookout. / Les changements de Lookout.
 **Ajouté**
 - Administration > État du serveur : une liste de contrôle claire pour l'admin (HTTPS, sauvegarde de la nuit, copie hors du serveur, e-mail, place libre), chaque ligne verte, orange ou rouge avec un lien vers la solution (#29).
 - « Nouvelle version disponible » : une fois par jour, le serveur lit le numéro de la dernière release sur GitHub (rien d'autre n'est envoyé). L'admin voit un lien en bas de la colonne de gauche, puis les nouveautés et comment mettre à jour. Désactivable dans État du serveur ou avec `LOOKOUT_UPDATE_CHECK=0` ; les images bêta ne vérifient pas (#30).
+
+- Comparer deux versions d'un chapitre : dans l'historique des versions, « Comparer » montre ce qui a été ajouté et retiré, mot à mot, entre une version et maintenant (ou entre deux versions) (#22).
+- Statut des chapitres dans la colonne de gauche : une petite pastille de couleur (idée, brouillon, à relire, fini), et un menu pour le changer sur le chapitre ouvert (#23).
+- Export EPUB, pour se relire sur téléphone ou liseuse : chaque chapitre est une entrée de la table des matières (#24).
 
 **Projet**
 - Dependabot et CodeQL surveillent les dépendances et la sécurité du code (#28). Les notes de release sont préparées depuis ce changelog (#31).

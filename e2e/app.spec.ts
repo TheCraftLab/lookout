@@ -1,5 +1,6 @@
 // Le parcours principal de Lookout, dans un vrai navigateur.
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -507,4 +508,44 @@ test("#29 #30 : état du serveur et nouvelle version pour l'admin", async ({ pag
   await page.reload()
   await expect(page.locator('.sideVersion')).toBeVisible()
   await expect(page.locator('.sideVersion .newVersion')).toHaveCount(0)
+})
+
+test('#22 #23 #24 : comparer deux versions, statut dans la colonne, export EPUB', async ({ page }) => {
+  await login(page)
+  // #22 : une version, puis un changement, puis la comparaison avec maintenant.
+  const text = page.locator('.body textarea')
+  await text.click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Le vent tombait.')
+  await page.keyboard.press('Control+s')
+  await expect(page.locator('.toast')).toContainText('version créée')
+  await page.keyboard.press('Control+End')
+  for (let i = 0; i < 'tombait.'.length; i++) await page.keyboard.press('Backspace')
+  await page.keyboard.type('se levait.')
+  await openMore(page)
+  await page.click('.menu >> text=Versions du chapitre')
+  await page.locator('.versions li >> nth=1').getByRole('button', { name: 'Comparer' }).click()
+  const diff = page.locator('.preview.diff')
+  await expect(diff.locator('del')).toContainText('tombait.')
+  await expect(diff.locator('ins')).toContainText('se levait.')
+  await expect(page.locator('.cmpStats')).toContainText('+2 mots')
+  await page.click('.panel >> text=Retour')
+  await page.keyboard.press('Escape')
+
+  // #23 : la pastille du chapitre suit le statut choisi dans la colonne.
+  const dot = page.locator('.chapters li.on .stDot')
+  await expect(dot).toHaveAttribute('aria-label', 'Brouillon')
+  await page.locator('.chapters li.on .stSelect').selectOption('relire')
+  await expect(dot).toHaveAttribute('aria-label', 'À relire')
+  await expect.poll(() => serverLibrary(page)).toContain('"status":"relire"')
+
+  // #24 : l'export EPUB donne un vrai fichier .epub (un ZIP qui commence par « mimetype »).
+  await openMore(page)
+  await page.click('.menu >> text=Exporter')
+  await page.click('.panel >> text=.epub')
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('.panel .pbtn')])
+  expect(download.suggestedFilename()).toMatch(/\.epub$/)
+  const bytes = readFileSync(await download.path())
+  expect(bytes.subarray(30, 38).toString()).toBe('mimetype')
+  expect(bytes.subarray(38, 58).toString()).toBe('application/epub+zip')
 })

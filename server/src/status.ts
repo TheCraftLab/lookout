@@ -23,6 +23,16 @@ const DAY = 24 * HOUR
 
 const isLocalHost = (host: string) => /^(localhost|127(\.\d{1,3}){3}|\[::1\]|0\.0\.0\.0)(:\d+)?$/i.test(host)
 
+// HTTPS vu par le navigateur. Derrière Cloudflare puis un second proxy
+// (Nginx Proxy Manager), le dernier saut est en HTTP : req.secure est faux
+// alors que le visiteur est bien en HTTPS. On regarde donc aussi l'en-tête
+// CF-Visitor de Cloudflare, et l'adresse de la page qui a fait la demande.
+export function seenOverHttps(req: Request): boolean {
+  if (req.secure) return true
+  if (/"scheme"\s*:\s*"https"/.test(req.get('cf-visitor') ?? '')) return true
+  return /^https:\/\//i.test(req.get('referer') ?? '')
+}
+
 export function httpsCheck(secure: boolean, host: string): Check {
   if (secure) return { id: 'https', level: 'ok', info: {} }
   // En local (sur la machine même), le HTTP simple n'est pas un problème.
@@ -146,7 +156,7 @@ export function registerStatus(app: Express, meta: { version: string; commit: st
     const o = offsiteSettings()
     const d = diskSpace()
     return [
-      httpsCheck(req.secure, req.get('host') ?? ''),
+      httpsCheck(seenOverHttps(req), req.get('host') ?? ''),
       backupCheck(latestAutoBackup()),
       offsiteCheck(o.enabled && !!o.url, JSON.parse(getSetting('webdav_last', 'null'))),
       mailCheck(mailEnabled()),

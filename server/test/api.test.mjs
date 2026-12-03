@@ -498,6 +498,13 @@ describe('état du serveur et nouvelle version (#29, #30)', () => {
     const r = await fetch(BASE + '/api/admin/status', { headers: { Cookie: await cookieOf(admin), 'X-Forwarded-Proto': 'https' } })
     assert.equal((await r.json()).checks.find((c) => c.id === 'https').level, 'ok')
   })
+  test('derrière Cloudflare puis un second proxy en HTTP, le HTTPS est reconnu', async () => {
+    const cookie = await cookieOf(admin)
+    const viaCf = await fetch(BASE + '/api/admin/status', { headers: { Cookie: cookie, 'X-Forwarded-Proto': 'http', 'CF-Visitor': '{"scheme":"https"}' } })
+    assert.equal((await viaCf.json()).checks.find((c) => c.id === 'https').level, 'ok')
+    const fromPage = await fetch(BASE + '/api/admin/status', { headers: { Cookie: cookie, Referer: 'https://lookout.exemple.fr/' } })
+    assert.equal((await fromPage.json()).checks.find((c) => c.id === 'https').level, 'ok')
+  })
   test('une release plus récente est signalée, avec ses notes', async () => {
     const r = await admin('/api/admin/update/check', { method: 'POST' })
     assert.equal(r.status, 200)

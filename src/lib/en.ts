@@ -744,4 +744,13 @@ export const EN: Record<string, string> = {
   'OK': 'OK',
   'À regarder': 'Worth a look',
   'À régler': 'Needs fixing',
+  // Lot 3 : comparer, statut, EPUB (#22, #23, #24)
+  'Pour te relire sur téléphone ou liseuse : chaque chapitre est une entrée de la table des matières.': 'To reread on a phone or e-reader: each chapter is an entry in the table of contents.',
+  'Comparer': 'Compare',
+  'Avant': 'Before',
+  'Après': 'After',
+  'Aucune différence.': 'No difference.',
+  '+{n} mots': '+{n} words',
+  '−{n} mots': '−{n} words',
+  'Différences': 'Differences',
 }

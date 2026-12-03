@@ -3,8 +3,9 @@
 import type { Chapter, Project } from '../types'
 import { getLang } from './i18n'
 import { stripMarkdown } from './text'
+import { makeZip } from './zip'
 
-export type ExportFormat = 'txt' | 'md' | 'docx' | 'pdf' | 'html'
+export type ExportFormat = 'txt' | 'md' | 'docx' | 'pdf' | 'html' | 'epub'
 export type ExportScope = 'chapter' | 'project'
 
 // ---------- Préparer le contenu ----------
@@ -91,6 +92,8 @@ export async function buildExport(
       return { filename, data: await toDocx(chapters) }
     case 'pdf':
       return { filename, data: await toPdf(project.name, chapters) }
+    case 'epub':
+      return { filename, data: new Blob([toEpub(scope === 'chapter' ? `${project.name} - ${chapter.title}` : project.name, chapters)], { type: 'application/epub+zip' }) }
   }
 }
 
@@ -133,6 +136,109 @@ ${body}
 </body>
 </html>
 `
+}
+
+// ---------- EPUB (#24) ----------
+// Un livre numérique : un fichier XHTML par chapitre, et la table des
+// matières (nav.xhtml pour EPUB 3, toc.ncx pour les vieilles liseuses).
+
+const xml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+
+function chapterXhtml(title: string, body: string, lang: string): string {
+  const blocks = toBlocks(body)
+    .map((b) => {
+      const inner = toRuns(b.text)
+        .map((r) => {
+          const t = xml(r.text).replace(/\n/g, '<br/>')
+          return r.bold ? `<strong>${t}</strong>` : r.italic ? `<em>${t}</em>` : t
+        })
+        .join('')
+      const h = Math.min(b.kind === 'h' ? b.level + 1 : 0, 6)
+      return b.kind === 'h' ? `<h${h}>${inner}</h${h}>` : `<p>${inner}</p>`
+    })
+    .join('\n')
+  return `<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${lang}" lang="${lang}">
+<head><meta charset="utf-8"/><title>${xml(title)}</title><link rel="stylesheet" href="style.css"/></head>
+<body>
+<section epub:type="chapter">
+<h1>${xml(title)}</h1>
+${blocks}
+</section>
+</body>
+</html>
+`
+}
+
+// Un UUID v4. crypto.randomUUID n'existe qu'en HTTPS : getRandomValues marche partout.
+function uuid(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
+export function toEpub(title: string, chapters: { title: string; body: string }[], when = new Date()): Uint8Array<ArrayBuffer> {
+  const lang = getLang()
+  const uid = `urn:uuid:${uuid()}` // identifiant du livre, exigé par le format
+  const modified = when.toISOString().replace(/\.\d{3}Z$/, 'Z')
+  const files = chapters.map((c, i) => ({ href: `chap${i + 1}.xhtml`, title: c.title, body: c.body }))
+  const opf = `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="${lang}">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dc:identifier id="uid">${xml(uid)}</dc:identifier>
+<dc:title>${xml(title)}</dc:title>
+<dc:language>${lang}</dc:language>
+<meta property="dcterms:modified">${modified}</meta>
+</metadata>
+<manifest>
+<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+<item id="css" href="style.css" media-type="text/css"/>
+${files.map((f, i) => `<item id="c${i + 1}" href="${f.href}" media-type="application/xhtml+xml"/>`).join('\n')}
+</manifest>
+<spine toc="ncx">
+${files.map((_, i) => `<itemref idref="c${i + 1}"/>`).join('\n')}
+</spine>
+</package>
+`
+  const nav = `<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${lang}" lang="${lang}">
+<head><meta charset="utf-8"/><title>${xml(title)}</title></head>
+<body>
+<nav epub:type="toc" id="toc"><h1>${xml(title)}</h1>
+<ol>
+${files.map((f) => `<li><a href="${f.href}">${xml(f.title)}</a></li>`).join('\n')}
+</ol>
+</nav>
+</body>
+</html>
+`
+  const ncx = `<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+<head><meta name="dtb:uid" content="${xml(uid)}"/></head>
+<docTitle><text>${xml(title)}</text></docTitle>
+<navMap>
+${files.map((f, i) => `<navPoint id="n${i + 1}" playOrder="${i + 1}"><navLabel><text>${xml(f.title)}</text></navLabel><content src="${f.href}"/></navPoint>`).join('\n')}
+</navMap>
+</ncx>
+`
+  const css = 'body{font-family:Georgia,serif;line-height:1.6;margin:0 1em}h1{font-size:1.5em;margin:1.5em 0 1em;text-align:center}p{margin:0;text-indent:1.5em;text-align:justify}h1+p,h2+p,h3+p{text-indent:0}h2,h3{margin:1.2em 0 .6em}\n'
+  return makeZip(
+    [
+      { name: 'mimetype', data: 'application/epub+zip' },
+      { name: 'META-INF/container.xml', data: '<?xml version="1.0" encoding="utf-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>\n' },
+      { name: 'OEBPS/content.opf', data: opf },
+      { name: 'OEBPS/nav.xhtml', data: nav },
+      { name: 'OEBPS/toc.ncx', data: ncx },
+      { name: 'OEBPS/style.css', data: css },
+      ...files.map((f) => ({ name: `OEBPS/${f.href}`, data: chapterXhtml(f.title, f.body, lang) })),
+    ],
+    when,
+  )
 }
 
 async function toDocx(chapters: { title: string; body: string }[]): Promise<Blob> {
