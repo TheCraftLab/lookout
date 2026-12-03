@@ -262,6 +262,45 @@ test('partager un projet en écriture avec un autre compte', async ({ page, brow
   await expect(page.locator('.body textarea')).toHaveValue(/Léa ajoute une phrase\./)
 })
 
+test('#7 : une frappe refusée ne remplace pas le texte de l\'auteur', async ({ page, browser }) => {
+  // Léa a ouvert le chapitre partagé avant que Camille se mette à écrire.
+  const lea = await (await browser.newContext()).newPage()
+  await login(lea, 'lea', 'motdepassedelea')
+  if (await lea.locator('.tourCard').isVisible()) await lea.click('.tourCard >> text=Passer')
+  // Le test précédent a laissé le verrou à Léa : elle le rend.
+  const [share] = (await (await lea.request.get('/api/shared')).json()).shared
+  const shared = await (await lea.request.get(`/api/shared/${share.ownerId}/${share.projectId}`)).json()
+  for (const c of shared.project.chapters)
+    await lea.request.post('/api/locks/release', { data: { ownerId: share.ownerId, projectId: share.projectId, chapterId: c.id } })
+  await lea.getByRole('button', { name: `${share.name} Camille` }).click()
+  const leaText = lea.locator('.sharedPage textarea')
+  await expect(leaText).toHaveValue(/Léa ajoute une phrase\./)
+  await expect(lea.locator('.sharedBar')).not.toHaveClass(/ro/)
+
+  // Camille écrit à son tour (elle prend le verrou) et c'est enregistré.
+  await login(page)
+  const text = page.locator('.body textarea')
+  await expect(text).not.toHaveAttribute('readonly', '')
+  await text.click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Camille reprend la main.')
+  await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).toContain('Camille reprend la main.')
+
+  // Léa n'a pas encore vu le verrou et tape dans sa version périmée.
+  await leaText.click()
+  await lea.keyboard.press('Control+End')
+  await lea.keyboard.type(' Frappe périmée de Léa.')
+  // Le serveur refuse sa frappe : elle voit que Camille écrit, en lecture seule.
+  await expect(lea.locator('.sharedBar')).toContainText('Camille écrit dans ce chapitre', { timeout: 10_000 })
+  await expect(lea.locator('.sharedBar')).toHaveClass(/ro/)
+  // Sa page se recharge avec le texte de Camille, et rien n'a été écrasé.
+  await expect(leaText).toHaveValue(/Camille reprend la main\./)
+  await expect(leaText).not.toHaveValue(/Frappe périmée de Léa/)
+  const lib = await serverLibrary(page)
+  expect(lib).toContain('Camille reprend la main.')
+  expect(lib).not.toContain('Frappe périmée de Léa')
+})
+
 test('palette de commandes : renommer le projet sans chercher où', async ({ page }) => {
   await login(page)
   await page.locator('textarea').click()
