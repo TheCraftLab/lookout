@@ -5,14 +5,19 @@ import { useEffect, useState } from 'react'
 import type { LibraryApi } from '../hooks/useLibrary'
 import { countWords } from '../lib/text'
 import { types } from '../lib/universe'
-import type { EntryType } from '../types'
+import type { ChapterStatus, EntryType } from '../types'
 import type { View } from '../App'
 import { locale, t } from '../lib/i18n'
+import { STATUSES } from './PlanPage'
+
 import { CloseProjectDialog } from './CloseProjectDialog'
 import type { MyShare, SharedWithMe } from '../lib/shares'
 import { PopMenu } from './PopMenu'
 import { IconPencil } from './Icons'
 import { daysLabel, exerciseProgress } from '../lib/exercise'
+
+// Le statut d'un chapitre (#23), en clair pour la pastille.
+const statusLabel = (s: ChapterStatus) => t(STATUSES.find((x) => x.id === s)?.label ?? 'Brouillon')
 
 // Une demande qui vient d'ailleurs (la palette de commandes) : renommer ou
 // fermer le projet ouvert. « key » change à chaque demande.
@@ -155,12 +160,15 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite, shares, 
               <InlineInput value={c.title} onDone={(v) => { api.renameChapter(c.id, v); setEditing(null) }} />
             ) : (
               <button className="chap" onClick={() => { api.selectChapter(c.id); onWrite() }} onDoubleClick={() => setEditing(c.id)} title={t('Double-clic pour renommer')}>
-                <span>{c.title}</span>
+                <span className="chapName"><i className={`stDot st-${c.status}`} title={statusLabel(c.status)} aria-label={statusLabel(c.status)} role="img" />{c.title}</span>
                 <span className="n">{countWords(c.content).toLocaleString(locale())}</span>
               </button>
             )}
             {c.id === chapter.id && editing !== c.id && (
               <div className="chapActions">
+                <select className="stSelect" value={c.status} aria-label={t('Statut')} onChange={(e) => api.updateChapterMeta(c.id, { status: e.target.value as ChapterStatus })}>
+                  {STATUSES.map((st) => <option key={st.id} value={st.id}>{t(st.label)}</option>)}
+                </select>
                 <button onClick={() => setEditing(c.id)}>{t('Renommer')}</button>
                 <button disabled={i === 0} onClick={() => api.moveChapter(c.id, -1)} aria-label={t('Monter')}>↑</button>
                 <button disabled={i === project.chapters.length - 1} onClick={() => api.moveChapter(c.id, 1)} aria-label={t('Descendre')}>↓</button>

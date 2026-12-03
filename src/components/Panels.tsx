@@ -2,12 +2,13 @@
 // Exporter, Importer, Versions, Séance (minuteur et ambiance), Réglages.
 
 import { FLAGS, setFlag, useCanTest, useFlag, type Flag } from '../lib/flags'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { LibraryApi } from '../hooks/useLibrary'
 import type { FocusMode, Sound } from '../types'
 import { addSound, insideClaude, listSounds, removeSound, youtubeEmbed, type SoundFile } from '../lib/sounds'
 import { buildExport, downloadFile, IMPORT_EXTENSIONS, readImport, type ExportFormat, type ExportScope } from '../lib/files'
 import { addVersion, listVersions, type Version } from '../lib/versions'
+import { diffStats, diffText } from '../lib/diff'
 import { countWords } from '../lib/text'
 import { formatClock } from '../hooks/useSession'
 import { locale, t } from '../lib/i18n'
@@ -50,9 +51,9 @@ export function ExportPanel({ api }: { api: LibraryApi }) {
       <div className="row"><span>{t('Quoi')}</span><Choice options={[['chapter', t('Ce chapitre')], ['project', t('Tout le projet')]]} value={scope} onChange={setScope} /></div>
       <div className="row">
         <span>{t('Format')}</span>
-        <Choice<ExportFormat> options={[['txt', '.txt'], ['md', '.md'], ['docx', '.docx'], ['pdf', '.pdf'], ['html', '.html']]} value={format} onChange={setFormat} />
+        <Choice<ExportFormat> options={[['txt', '.txt'], ['md', '.md'], ['docx', '.docx'], ['pdf', '.pdf'], ['html', '.html'], ['epub', '.epub']]} value={format} onChange={setFormat} />
       </div>
-      <p className="small">{t('Chaque chapitre commence sur une nouvelle page en .docx et .pdf.')}</p>
+      <p className="small">{format === 'epub' ? t('Pour te relire sur téléphone ou liseuse : chaque chapitre est une entrée de la table des matières.') : t('Chaque chapitre commence sur une nouvelle page en .docx et .pdf.')}</p>
       <button
         className="pbtn"
         disabled={busy}
@@ -121,6 +122,8 @@ export function VersionsPanel({ api }: { api: LibraryApi }) {
   const [versions, setVersions] = useState<Version[] | null>(null)
   const [preview, setPreview] = useState<Version | null>(null)
   const [confirm, setConfirm] = useState<number | null>(null)
+  // Comparer (#22) : deux côtés, chacun une version (son id) ou « now », le texte actuel.
+  const [compare, setCompare] = useState<{ from: number | 'now'; to: number | 'now' } | null>(null)
   const chapter = api.chapter
 
   useEffect(() => {
@@ -146,7 +149,9 @@ export function VersionsPanel({ api }: { api: LibraryApi }) {
       {versions?.length === 0 && (
         <p className="small">{t('Aucune version pour l\'instant. Une copie est faite toutes les 5 minutes pendant que tu écris, et à chaque Ctrl+S.')}</p>
       )}
-      {preview ? (
+      {compare && versions ? (
+        <Compare versions={versions} current={chapter.content} value={compare} onChange={setCompare} fmt={fmt} onBack={() => setCompare(null)} />
+      ) : preview ? (
         <>
           <p className="small">{fmt(preview.createdAt)} · {preview.words} {t('mots (')}{diffLabel(preview.words, countWords(chapter.content))})</p>
           <pre className="preview">{preview.content}</pre>
@@ -167,6 +172,7 @@ export function VersionsPanel({ api }: { api: LibraryApi }) {
               </div>
               <div className="vact">
                 <button className="chip" onClick={() => setPreview(v)}>{t('Voir')}</button>
+                <button className="chip" onClick={() => setCompare({ from: v.id ?? 'now', to: 'now' })}>{t('Comparer')}</button>
                 {confirm === v.id ? (
                   <button className="chip on" onClick={() => restore(v)}>{t('Confirmer')}</button>
                 ) : (
@@ -178,6 +184,46 @@ export function VersionsPanel({ api }: { api: LibraryApi }) {
         </ul>
       )}
     </div>
+  )
+}
+
+// Deux versions côte à côte, fondues en un seul texte : retiré barré, ajouté surligné.
+function Compare({ versions, current, value, onChange, fmt, onBack }: {
+  versions: Version[]
+  current: string
+  value: { from: number | 'now'; to: number | 'now' }
+  onChange: (v: { from: number | 'now'; to: number | 'now' }) => void
+  fmt: (t: number) => string
+  onBack: () => void
+}) {
+  const text = (id: number | 'now') => (id === 'now' ? current : versions.find((v) => v.id === id)?.content ?? '')
+  const parts = useMemo(() => diffText(text(value.from), text(value.to)), [value.from, value.to, current, versions]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { added, removed } = diffStats(parts)
+  const pick = (side: 'from' | 'to', label: string) => (
+    <label className="field">
+      {label}
+      <select value={String(value[side])} onChange={(e) => onChange({ ...value, [side]: e.target.value === 'now' ? 'now' : Number(e.target.value) })}>
+        <option value="now">{t('Maintenant')}</option>
+        {versions.map((v) => <option key={v.id} value={String(v.id)}>{fmt(v.createdAt)} · {v.words} {t('mots')}</option>)}
+      </select>
+    </label>
+  )
+  return (
+    <>
+      <div className="cmpPick">
+        {pick('from', t('Avant'))}
+        {pick('to', t('Après'))}
+      </div>
+      <p className="small cmpStats">
+        {added === 0 && removed === 0 ? t('Aucune différence.') : <><ins>{t('+{n} mots', { n: added })}</ins> <del>{t('−{n} mots', { n: removed })}</del></>}
+      </p>
+      <div className="preview diff" aria-label={t('Différences')}>
+        {parts.map((p, i) => (p.kind === 'add' ? <ins key={i}>{p.text}</ins> : p.kind === 'del' ? <del key={i}>{p.text}</del> : <span key={i}>{p.text}</span>))}
+      </div>
+      <div className="chips" style={{ marginTop: 10 }}>
+        <button className="chip" onClick={onBack}>{t('Retour')}</button>
+      </div>
+    </>
   )
 }
 

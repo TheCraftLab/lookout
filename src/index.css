@@ -245,6 +245,12 @@ input[type=range] { accent-color: var(--blue); width: 160px; }
 .versions span { color: var(--ui); font-size: 12.5px; }
 .vact { display: flex; gap: 4px; }
 .preview { white-space: pre-wrap; font: 13px/1.6 var(--mono); background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px; max-height: 300px; overflow: auto; margin: 8px 0 0; }
+.preview.diff { font: 15px/1.65 var(--sans); max-height: 55vh; }
+.diff ins, .cmpStats ins { background: color-mix(in srgb, var(--green) 22%, transparent); color: inherit; text-decoration: none; border-radius: 3px; }
+.diff del, .cmpStats del { background: color-mix(in srgb, var(--red) 18%, transparent); color: inherit; text-decoration: line-through; text-decoration-color: var(--red); border-radius: 3px; }
+.diff del + ins { margin-left: 3px; }
+.cmpPick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cmpPick select { width: 100%; font: 14px var(--sans); color: var(--ink); padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); }
 .toast { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); background: var(--toast); color: var(--toast-ink); padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 10; box-shadow: 0 6px 20px rgba(0,0,0,.2); max-width: calc(100% - 32px); }
 
 /* Fond sonore */
@@ -792,3 +798,12 @@ a.chip.primary { color: var(--on-accent); }
 .releaseNotes, .updateCard .cmd { white-space: pre-wrap; font: 12.5px/1.5 var(--mono); background: var(--hover); border-radius: 8px; padding: 10px 12px; margin: 8px 0; max-height: 260px; overflow: auto; }
 .sideVersion .newVersion { display: block; margin-top: 4px; border: 0; background: var(--warn-bg); color: var(--orange); font: 600 11.5px var(--sans); border-radius: 20px; padding: 4px 10px; cursor: pointer; min-height: 28px; }
 .sideVersion .newVersion:hover { text-decoration: underline; }
+
+/* Statut des chapitres dans la colonne (#23) */
+.chapName { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
+.stDot { flex: none; width: 8px; height: 8px; border-radius: 50%; align-self: center; background: var(--orange); }
+.stDot.st-idee { background: var(--violet-soft); box-shadow: inset 0 0 0 1px var(--ui); }
+.stDot.st-brouillon { background: var(--orange); }
+.stDot.st-relire { background: var(--amber); }
+.stDot.st-fini { background: var(--green); }
+.chapActions .stSelect { font-size: 12px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--ink); }
