@@ -26,7 +26,7 @@ export function makeBackup(tag = ''): string {
   prune()
   // Une copie ailleurs (WebDAV), si l'admin l'a réglée. Sauf les copies
   // faites juste avant une restauration : elles restent ici.
-  if (!tag) void sendOffsite(path.join(BACKUP_DIR, name))
+  if (!tag || tag === 'manuelle') void sendOffsite(path.join(BACKUP_DIR, name))
   return name
 }
 
@@ -127,7 +127,9 @@ export function scheduleBackups() {
   const check = () => {
     const now = new Date()
     const today = stamp(now).slice(0, 10)
-    const done = listBackupFiles().some((f) => NAME.exec(f)?.[1] === today && !f.includes('-avantrestauration'))
+    // Seule une sauvegarde automatique (sans étiquette) compte : une
+    // sauvegarde manuelle faite avant 3 h ne remplace pas celle de la nuit.
+    const done = listBackupFiles().some((f) => NAME.exec(f)?.[1] === today && !/-(avantrestauration|manuelle)/.test(f))
     if (now.getHours() >= 3 && !done && countUsers() > 0) {
       try {
         console.log('Sauvegarde automatique :', makeBackup())

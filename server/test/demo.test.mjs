@@ -60,3 +60,15 @@ test('image stable (production) : LOOKOUT_DEMO est ignoré', () =>
     assert.equal(health.needsSetup, true)
     assert.equal((await fetch(base + '/api/me')).status, 401)
   }))
+
+test('mode démo : si le compte de la démo n\'est plus admin (restauration), on en choisit un autre', () =>
+  withServer({ LOOKOUT_DEMO: '1' }, async (base) => {
+    const h = { Origin: base, 'Content-Type': 'application/json' }
+    const made = await (await fetch(base + '/api/admin/users', { method: 'POST', headers: h, body: JSON.stringify({ name: 'Bis', login: 'bis', role: 'admin' }) })).json()
+    const demo = (await (await fetch(base + '/api/me')).json()).user
+    const r = await fetch(base + `/api/admin/users/${demo.id}`, { method: 'PATCH', headers: h, body: JSON.stringify({ role: 'author' }) })
+    assert.equal(r.status, 200)
+    const now = (await (await fetch(base + '/api/me')).json()).user
+    assert.equal(now.role, 'admin')
+    assert.equal(now.login, made.user.login)
+  }))

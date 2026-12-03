@@ -9,7 +9,7 @@ export type Version = {
   chapterId: string
   content: string
   words: number
-  source: 'auto' | 'Ctrl+S' | 'avant restauration' | 'avant remplacement' | 'avant renommage'
+  source: 'auto' | 'Ctrl+S' | 'avant restauration' | 'avant remplacement' | 'avant renommage' | 'pendant un verrou'
   createdAt: number
 }
 

@@ -18,7 +18,7 @@ import { EXPORT_FORMAT, countLibraryWords, extractLibrary, mergeImport, readLibr
 import * as media from './media.js'
 import { mailEnabled, registerRecovery, validEmail } from './recovery.js'
 import { registerOffsite } from './offsite.js'
-import { registerShares } from './shares.js'
+import { lockedChapters, registerShares } from './shares.js'
 import { DEMO, setupDemo } from './demo.js'
 import { backupPath, latestBackup, listBackups, makeBackup, restoreFrom, restoreFromUpload, saveAccountCopy, scheduleBackups } from './backups.js'
 
@@ -40,16 +40,45 @@ function readVersion(): string {
 openDb()
 const app = express()
 app.disable('x-powered-by')
-// Le navigateur suit toujours le type annoncé : un fichier ne peut pas se
-// faire passer pour une page web (un « son » qui contiendrait du HTML).
+// En-têtes de sécurité, sur toutes les réponses :
+// - nosniff : le navigateur suit toujours le type annoncé (un « son » qui
+//   contiendrait du HTML ne peut pas devenir une page) ;
+// - pas d'affichage de Lookout dans le cadre d'un autre site (clics piégés) ;
+// - CSP : la page ne charge que ses propres fichiers, plus le lecteur
+//   YouTube du fond sonore. Les images des textes sont en data: ou blob:.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  'frame-src https://www.youtube-nocookie.com https://www.youtube.com',
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ')
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'same-origin')
+  res.setHeader('Content-Security-Policy', CSP)
   next()
 })
 // Derrière un reverse proxy (Caddy, Nginx) sur le réseau local : on lui fait
 // confiance pour savoir si la connexion est en HTTPS.
 app.set('trust proxy', 'loopback, linklocal, uniquelocal')
-app.use(express.json({ limit: '50mb' })) // un roman entier, images comprises, tient largement
+// Lecture des envois JSON. Par défaut, 1 Mo suffit (connexion, réglages...).
+// Les textes peuvent être bien plus gros (un roman entier, images comprises) :
+// 50 Mo, mais seulement pour un compte connecté. Un visiteur anonyme ne
+// peut donc pas envoyer de quoi encombrer le serveur.
+const smallJson = express.json({ limit: '1mb' })
+const bigJson = express.json({ limit: '50mb' })
+const BIG_BODIES = /^\/api\/(library|versions|shared\/)/
+app.use((req, res, next) => (BIG_BODIES.test(req.path) && currentUser(req) ? bigJson : smallJson)(req, res, next))
 
 // Protection : une requête qui modifie quelque chose doit venir de la page
 // elle-même, pas d'un autre site (on compare l'origine à l'adresse du serveur).
@@ -134,11 +163,22 @@ async function createUser(
     return null
   }
   const lang = LANGS.includes(o.lang as string) ? (o.lang as string) : getSetting('default_lang', 'fr')
-  const r = getDb()
-    // seen_version : un compte neuf n'a pas besoin de la fenêtre « Nouveautés ».
-    .prepare('INSERT INTO users (name, login, pass_hash, role, lang, must_change, created_at, seen_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(name, login, await hashPassword(o.password), o.role, lang, o.mustChange ? 1 : 0, nowIso(), VERSION)
-  return Number(r.lastInsertRowid)
+  const hash = await hashPassword(o.password)
+  try {
+    const r = getDb()
+      // seen_version : un compte neuf n'a pas besoin de la fenêtre « Nouveautés ».
+      .prepare('INSERT INTO users (name, login, pass_hash, role, lang, must_change, created_at, seen_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(name, login, hash, o.role, lang, o.mustChange ? 1 : 0, nowIso(), VERSION)
+    return Number(r.lastInsertRowid)
+  } catch (e) {
+    // Deux inscriptions au même moment avec le même identifiant : la base
+    // refuse la seconde. On répond comme si l'identifiant était déjà pris.
+    if (/UNIQUE/i.test((e as Error).message)) {
+      bad(res, 'login_taken', 409)
+      return null
+    }
+    throw e
+  }
 }
 
 // ---------- Connexion ----------
@@ -231,12 +271,15 @@ app.post('/api/me/safety-copy', requireUser, (req, res) => {
 })
 
 // Import : ajoute les projets du fichier, sans rien effacer.
+const IMPORT_MAX = Number(process.env.IMPORT_MAX_MB ?? 500) * 1024 * 1024 // une fois décompressé
 app.post('/api/me/import', requireUser, express.raw({ type: () => true, limit: '500mb' }), (req, res) => {
   const u = req.user!
   const bytes = req.body as Buffer
   let data: unknown
   try {
-    const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes).toString('utf8') : bytes.toString('utf8')
+    // Décompression plafonnée : un petit fichier piégé (« bombe » gzip) ne
+    // peut pas gonfler au point de remplir la mémoire du serveur.
+    const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes, { maxOutputLength: IMPORT_MAX }).toString('utf8') : bytes.toString('utf8')
     data = JSON.parse(text)
   } catch {
     return bad(res, 'bad_file')
@@ -266,9 +309,50 @@ app.put('/api/library', requireUser, (req, res) => {
     res.status(409).json(current)
     return
   }
+  // Un chapitre partagé qu'un collaborateur est en train d'écrire (il tient
+  // son verrou) ne peut pas être changé par l'auteur. Si l'auteur a tapé
+  // quelques mots juste avant de voir le verrou, son texte est rangé dans
+  // l'historique des versions, et on répond « conflit » avec le texte du
+  // collaborateur, marqué plus récent pour qu'il gagne la fusion.
+  const blocked = lockedChanges(req.user!.id, current.library, library)
+  if (blocked.length) {
+    for (const c of blocked) media.addVersion(req.user!.id, { chapterId: c.id, content: c.content, words: countWords(c.content), source: 'pendant un verrou' })
+    res.status(409).json(bumpChapters(current, blocked))
+    return
+  }
   const saved = writeLibrary(req.user!.id, current.revision + 1, library)
   res.json({ revision: saved.revision, savedAt: saved.savedAt })
 })
+
+type LibChapter = { id: string; content: string; updatedAt: number }
+type LibShape = { projects?: { id: string; chapters?: LibChapter[] }[] }
+const countWords = (s: string) => (s.replace(/<[^>]*>/g, ' ').match(/\S+/g) ?? []).length
+
+// Les chapitres verrouillés par un collaborateur dont l'envoi change le texte.
+function lockedChanges(ownerId: number, stored: unknown, incoming: unknown): (LibChapter & { projectId: string })[] {
+  const locks = lockedChapters(ownerId)
+  if (!locks.length) return []
+  const before = stored as LibShape | null
+  const after = incoming as LibShape
+  const out: (LibChapter & { projectId: string })[] = []
+  for (const l of locks) {
+    const old = before?.projects?.find((p) => p.id === l.projectId)?.chapters?.find((c) => c.id === l.chapterId)
+    const now = after.projects?.find((p) => p.id === l.projectId)?.chapters?.find((c) => c.id === l.chapterId)
+    if (old && now && typeof now.content === 'string' && now.content !== old.content) out.push({ ...now, projectId: l.projectId })
+  }
+  return out
+}
+
+// Copie de la version du serveur où ces chapitres sont datés juste après
+// la version envoyée : à la fusion, c'est le texte du serveur qui gagne.
+function bumpChapters<T extends { library: unknown }>(current: T, blocked: (LibChapter & { projectId: string })[]): T {
+  const lib = structuredClone(current.library) as LibShape
+  for (const b of blocked) {
+    const c = lib.projects?.find((p) => p.id === b.projectId)?.chapters?.find((x) => x.id === b.id)
+    if (c) c.updatedAt = Math.max(c.updatedAt || 0, b.updatedAt || 0) + 1
+  }
+  return { ...current, library: lib }
+}
 
 // ---------- Historique des versions ----------
 
@@ -423,7 +507,7 @@ registerOffsite(app, latestBackup)
 registerShares(app)
 
 app.post('/api/admin/backups', requireAdmin, (_req, res) => {
-  res.json({ name: makeBackup() })
+  res.json({ name: makeBackup('manuelle') })
 })
 
 app.get('/api/admin/backups/:name', requireAdmin, (req, res) => {
@@ -456,6 +540,16 @@ app.post('/api/admin/restore-upload', requireAdmin, express.raw({ type: () => tr
 
 // Une route d'API inconnue répond en JSON, pas avec la page de l'appli.
 app.use('/api', (_req, res) => bad(res, 'not_found', 404))
+
+// Une erreur imprévue (ou un envoi trop gros, ou du JSON illisible) répond
+// aussi en JSON, sans détail technique. Le détail reste dans les logs.
+app.use((err: Error & { status?: number; type?: string }, req: Request, res: Response, next: NextFunction) => {
+  if (res.headersSent) return next(err)
+  const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 500
+  if (status === 500) console.error(`Erreur sur ${req.method} ${req.path} :`, err.message)
+  const error = err.type === 'entity.too.large' ? 'too_large' : status === 500 ? 'server_error' : 'bad_request'
+  res.status(status).json({ error })
+})
 
 // ---------- L'appli elle-même ----------
 if (existsSync(STATIC_DIR)) {

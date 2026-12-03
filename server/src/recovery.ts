@@ -109,11 +109,11 @@ export function registerRecovery(app: Express) {
       getDb().prepare('DELETE FROM password_resets WHERE user_id = ?').run(user.id)
       getDb().prepare('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(sha256(token), user.id, Date.now() + HOUR)
       const text = mailText(user.lang)
-      try {
-        await sendMail(user.email, text.subject, text.body(user.name, `${mailSettings().publicUrl}/?reset=${token}`))
-      } catch (e) {
-        console.error('E-mail non envoyé :', (e as Error).message)
-      }
+      // On n'attend pas l'envoi : la réponse part tout de suite, que le
+      // compte existe ou non (sinon la durée de réponse le trahirait).
+      sendMail(user.email, text.subject, text.body(user.name, `${mailSettings().publicUrl}/?reset=${token}`)).catch((e) =>
+        console.error('E-mail non envoyé :', (e as Error).message),
+      )
     }
     res.json({ ok: true })
   })
