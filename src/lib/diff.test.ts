@@ -47,4 +47,14 @@ describe('comparer deux versions (#22)', () => {
     expect(performance.now() - t0).toBeLessThan(1000)
     expect(diffStats(parts)).toEqual({ added: 1, removed: 1 })
   })
+
+  test('une réécriture complète d\'un long chapitre ne fige pas l\'onglet', () => {
+    const a = Array.from({ length: 5000 }, (_, i) => `Ligne ${i} du premier jet.\n`).join('')
+    const b = Array.from({ length: 5000 }, (_, i) => `Phrase ${i} toute nouvelle.\n`).join('')
+    const t0 = performance.now()
+    const parts = diffText(a, b)
+    expect(performance.now() - t0).toBeLessThan(3000)
+    expect(side(parts, 'add')).toBe(a)
+    expect(side(parts, 'del')).toBe(b)
+  })
 })

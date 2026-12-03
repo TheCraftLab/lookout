@@ -8,17 +8,22 @@
 export type DiffPart = { kind: 'same' | 'add' | 'del'; text: string }
 type Op = { kind: DiffPart['kind']; index: number } // index dans a (same, del) ou b (add)
 
-// Myers, version simple : garde la trace de chaque étape pour remonter le chemin.
-function myers(a: string[], b: string[]): Op[] {
+// Myers : on garde, à chaque étape d, la partie utile du tableau (2d+1 cases)
+// pour remonter le chemin ensuite. La mémoire grandit comme d², alors on
+// s'arrête au-delà de MAX_D changements : l'appelant montre alors le bloc
+// en entier (retiré puis ajouté) au lieu de figer l'onglet.
+const MAX_D = 3000
+
+function myers(a: string[], b: string[]): Op[] | null {
   const n = a.length
   const m = b.length
-  const max = n + m
+  const max = Math.min(n + m, MAX_D)
   const off = max + 1
-  let v = new Int32Array(2 * max + 3)
-  const trace: Int32Array[] = []
-  outer: for (let d = 0; d <= max; d++) {
-    trace.push(v.slice())
-    const next = v.slice()
+  const v = new Int32Array(2 * max + 3)
+  const trace: Int32Array[] = [] // trace[d][k + d] = v[k] avant l'étape d
+  let found = -1
+  for (let d = 0; d <= max && found < 0; d++) {
+    trace.push(v.slice(off - d, off + d + 1))
     for (let k = -d; k <= d; k += 2) {
       let x = k === -d || (k !== d && v[off + k - 1] < v[off + k + 1]) ? v[off + k + 1] : v[off + k - 1] + 1
       let y = x - k
@@ -26,30 +31,31 @@ function myers(a: string[], b: string[]): Op[] {
         x++
         y++
       }
-      next[off + k] = x
+      v[off + k] = x
       if (x >= n && y >= m) {
-        v = next
-        trace.push(v)
-        break outer
+        found = d
+        break
       }
     }
-    v = next
   }
+  if (found < 0) return null
   // On remonte de la fin vers le début.
+  const at = (d: number, k: number) => trace[d][k + d]
   const ops: Op[] = []
   let x = n
   let y = m
-  for (let d = trace.length - 2; d >= 0 && (x > 0 || y > 0); d--) {
-    const vd = trace[d]
+  for (let d = found; d > 0; d--) {
     const k = x - y
-    const down = k === -d || (k !== d && vd[off + k - 1] < vd[off + k + 1])
+    const down = k === -d || (k !== d && at(d, k - 1) < at(d, k + 1))
     const pk = down ? k + 1 : k - 1
-    const px = vd[off + pk]
+    const px = at(d, pk)
     const py = px - pk
-    while (x > px && y > py) ops.push({ kind: 'same', index: --x }), y--
-    if (d === 0) break
+    const sx = down ? px : px + 1 // le point juste après l'ajout ou le retrait
+    while (x > sx) ops.push({ kind: 'same', index: --x }), y--
     if (down) ops.push({ kind: 'add', index: --y })
     else ops.push({ kind: 'del', index: --x })
+    x = px
+    y = py
   }
   while (x > 0 && y > 0) ops.push({ kind: 'same', index: --x }), y--
   return ops.reverse()
@@ -70,12 +76,13 @@ function push(out: DiffPart[], kind: DiffPart['kind'], text: string) {
 function diffWords(a: string, b: string, out: DiffPart[]) {
   const wa = words(a)
   const wb = words(b)
-  if (wa.length > MAX_WORDS || wb.length > MAX_WORDS) {
+  const ops = wa.length > MAX_WORDS || wb.length > MAX_WORDS ? null : myers(wa, wb)
+  if (!ops) {
     push(out, 'del', a)
     push(out, 'add', b)
     return
   }
-  for (const op of myers(wa, wb)) push(out, op.kind, op.kind === 'add' ? wb[op.index] : wa[op.index])
+  for (const op of ops) push(out, op.kind, op.kind === 'add' ? wb[op.index] : wa[op.index])
 }
 
 // Compare deux textes. Le résultat se lit dans l'ordre : même texte, retiré, ajouté.
@@ -90,7 +97,13 @@ export function diffText(before: string, after: string): DiffPart[] {
     dels = []
     adds = []
   }
-  for (const op of myers(pa, pb)) {
+  const ops = myers(pa, pb)
+  if (!ops) {
+    // Réécriture presque totale d'un très long texte : on compare d'un bloc.
+    diffWords(before, after, out)
+    return out
+  }
+  for (const op of ops) {
     if (op.kind === 'same') {
       flush()
       push(out, 'same', pa[op.index])
