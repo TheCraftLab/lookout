@@ -37,6 +37,7 @@ Le code de Lookout est commenté en français, pour qu'on puisse l'apprendre en 
 | `hooks/useSession.ts` | Minuteur de séance et objectif de mots |
 | `components/Panels.tsx` | Panneaux Exporter, Importer, Versions, Minuteur, Réglages |
 | `lib/shares.ts`, `hooks/useChapterLock.ts`, `components/ShareDialog.tsx`, `components/SharedPage.tsx` | Partage d'un projet avec un autre compte, et verrou du chapitre où quelqu'un écrit |
+| `lib/comments.ts`, `hooks/useComments.ts`, `components/Comments.tsx` | Commentaires du relecteur sur un projet partagé : fils, réponses, réglés (#21) |
 | `lib/i18n.ts`, `lib/en.ts` | Français et anglais : `t('texte en français')` affiche la traduction anglaise si le compte est en anglais |
 | `index.css` | Le style |
 
@@ -62,6 +63,7 @@ Pour un nouveau texte, écris-le en français dans `t()`, puis ajoute sa ligne d
 | `reset.ts` | Commande de secours `lookout-reset` |
 | `demo.ts` | Mode démo de la bêta (`LOOKOUT_DEMO`), avec son double verrou |
 | `shares.ts` | Partage de projets entre comptes et verrous de chapitre |
+| `comments.ts` | Commentaires du relecteur (table `comments`), accès vérifié par le partage |
 
 ## L'API
 

@@ -40,7 +40,7 @@ type Chapter = { id: string; title: string; content: string; updatedAt: number; 
 type Project = { id: string; name: string; chapters: Chapter[]; universeId: string; archived?: boolean }
 type Lib = { projects: Project[]; universes: { id: string; name: string; entries: { id: string; name: string; type: string; aliases: string[] }[] }[] }
 
-const modeOf = (ownerId: number, projectId: string, userId: number): Mode | 'owner' | null => {
+export const modeOf = (ownerId: number, projectId: string, userId: number): Mode | 'owner' | null => {
   if (ownerId === userId) return 'owner'
   const row = getDb().prepare('SELECT mode FROM shares WHERE owner_id = ? AND project_id = ? AND target_id = ?').get(ownerId, projectId, userId) as
     | { mode: Mode }

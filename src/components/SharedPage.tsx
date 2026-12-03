@@ -13,10 +13,13 @@ import type { Entry, EntryType, FocusMode } from '../types'
 import { errorText } from './AuthScreens'
 import { ApiError } from '../lib/api'
 import { locale, t } from '../lib/i18n'
+import { useComments } from '../hooks/useComments'
+import { locateQuote, threadsOf } from '../lib/comments'
+import { CommentsPanel } from './Comments'
 
-type Props = { ownerId: number; projectId: string; focus: FocusMode; typewriter: boolean; onTyping: () => void }
+type Props = { ownerId: number; projectId: string; meId: number; focus: FocusMode; typewriter: boolean; onTyping: () => void }
 
-export function SharedPage({ ownerId, projectId, focus, typewriter, onTyping }: Props) {
+export function SharedPage({ ownerId, projectId, meId, focus, typewriter, onTyping }: Props) {
   const [data, setData] = useState<SharedProject | null>(null)
   const [error, setError] = useState('')
   const [chapterId, setChapterId] = useState('')
@@ -85,7 +88,25 @@ export function SharedPage({ ownerId, projectId, focus, typewriter, onTyping }: 
     [data?.entries],
   )
   const findNames = useMemo(() => makeNameFinder(entries), [entries])
-  const ranges = useMemo(() => findNames(content).map((m) => ({ start: m.start, end: m.end, cls: 'nm' })), [findNames, content])
+  // Commentaires (#21) : je peux commenter un passage, même en lecture seule.
+  const { comments, reload: reloadComments } = useComments({ ownerId, projectId })
+  const threads = useMemo(() => threadsOf(comments, chapterId), [comments, chapterId])
+  const [sel, setSel] = useState<{ quote: string; pos: number } | null>(null)
+  const [activeComment, setActiveComment] = useState<number | null>(null)
+  const [selectRequest, setSelectRequest] = useState<{ start: number; end: number; key: number } | null>(null)
+  const commentRanges = useMemo(
+    () =>
+      threads
+        .filter((th) => !th.root.resolved)
+        .map((th) => ({ th, r: locateQuote(content, th.root.quote, th.root.pos) }))
+        .filter((x) => x.r)
+        .map((x) => ({ ...x.r!, cls: 'hl k-commentaire' })),
+    [threads, content],
+  )
+  const ranges = useMemo(
+    () => [...findNames(content).map((m) => ({ start: m.start, end: m.end, cls: 'nm' })), ...commentRanges],
+    [findNames, content, commentRanges],
+  )
 
   if (error) return <div className="page"><p className="formError">{error}</p></div>
   if (!data) return <div className="page"><p className="small">{t('Chargement…')}</p></div>
@@ -128,9 +149,30 @@ export function SharedPage({ ownerId, projectId, focus, typewriter, onTyping }: 
             }}
             onTyping={onTyping}
             extraRanges={ranges}
+            selectRequest={selectRequest}
+            onSelectionChange={(start, end) => setSel(end > start ? { quote: content.slice(start, end).slice(0, 500), pos: start } : null)}
           />
         )}
       </div>
+      {chapter && (
+        <CommentsPanel
+          ownerId={ownerId}
+          projectId={projectId}
+          chapterId={chapter.id}
+          meId={meId}
+          isOwner={false}
+          threads={threads}
+          activeId={activeComment}
+          selection={sel}
+          onPick={(id) => {
+            setActiveComment(id)
+            const th = threads.find((x) => x.root.id === id)
+            const r = th && locateQuote(content, th.root.quote, th.root.pos)
+            if (r) setSelectRequest({ ...r, key: Date.now() })
+          }}
+          onChanged={() => void reloadComments()}
+        />
+      )}
     </div>
   )
 }
