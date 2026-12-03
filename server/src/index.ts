@@ -26,6 +26,7 @@ import { backupPath, latestBackup, listBackups, makeBackup, restoreFrom, restore
 const PORT = Number(process.env.PORT ?? 8090)
 const STATIC_DIR = process.env.STATIC_DIR ?? path.resolve('../dist')
 const VERSION = process.env.LOOKOUT_VERSION || readVersion()
+const COMMIT = (process.env.LOOKOUT_COMMIT ?? '').trim().slice(0, 7) // commit de l'image (vide hors Docker)
 const LANGS = ['fr', 'en']
 
 function readVersion(): string {
@@ -86,6 +87,7 @@ app.get('/api/health', (_req, res) => {
     defaultLang: getSetting('default_lang', 'fr'),
     mailEnabled: mailEnabled(),
     demo: DEMO,
+    ...(DEMO && COMMIT ? { commit: COMMIT } : {}),
   })
 })
 

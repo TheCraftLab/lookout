@@ -8,6 +8,7 @@ All notable changes to Lookout. / Les changements de Lookout.
 
 **New**
 - **Demo mode for test instances** (`LOOKOUT_DEMO=1`, `:edge` image only): no login needed, every visitor is logged in to the first admin account (created if missing), and a "Beta · demo mode" badge stays visible. The `:latest` image ignores the variable.
+- **Version shown in the app**: the bottom of the left column shows the Lookout version, and the demo badge shows the version and the build commit (beta images now report their real version instead of `edge`).
 
 **Fixed**
 - A collaborator could overwrite the owner's text with a stale draft when both started writing in the same chapter (#7).
@@ -25,6 +26,7 @@ All notable changes to Lookout. / Les changements de Lookout.
 
 **Nouveautés**
 - **Mode démo pour les instances de test** (`LOOKOUT_DEMO=1`, image `:edge` seulement) : plus besoin de se connecter, tout visiteur arrive sur le premier compte admin (créé s'il n'existe pas), avec un badge « Bêta · mode démo » toujours visible. L'image `:latest` ignore la variable.
+- **Version affichée dans l'appli** : le bas de la colonne de gauche indique la version de Lookout, et le badge du mode démo affiche la version et le commit de l'image (les images bêta donnent maintenant leur vraie version au lieu de `edge`).
 
 **Corrections**
 - Un collaborateur pouvait écraser le texte de l'auteur avec un brouillon périmé quand les deux se mettaient à écrire dans le même chapitre (#7).

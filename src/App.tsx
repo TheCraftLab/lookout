@@ -103,10 +103,12 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   // Après une mise à jour : la fenêtre « Nouveautés », une seule fois (après le tutoriel).
   const [version, setVersion] = useState('')
   const [demo, setDemo] = useState(false) // instance de test : connexion automatique (bandeau « Bêta »)
+  const [commit, setCommit] = useState('')
   useEffect(() => {
-    void api_<{ version: string; demo?: boolean }>('/api/health').then((h) => {
+    void api_<{ version: string; demo?: boolean; commit?: string }>('/api/health').then((h) => {
       setVersion(h.version)
       setDemo(!!h.demo)
+      setCommit(h.commit ?? '')
     }, () => {})
   }, [])
   const [newsClosed, setNewsClosed] = useState(false)
@@ -445,11 +447,13 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         request={sideRequest}
         onNewExercise={() => { setExDialog('new'); setSideOpen(false) }}
         onEditExercise={(id) => { setExDialog(id); setSideOpen(false) }}
+        version={version}
+        commit={commit}
       />
       {sideOpen && <div className="sideShade" onClick={() => setSideOpen(false)} />}
       {demo && (
         <div className="demoBadge" role="status" title={t('Instance de test : tout visiteur est connecté automatiquement. Ne pas y mettre de vrais textes.')}>
-          {t('Bêta · mode démo')}
+          {t('Bêta · mode démo')}{version && <span className="demoVersion"> · v{version}{commit && ` (${commit})`}</span>}
         </div>
       )}
       <main className="main">

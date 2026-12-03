@@ -14,6 +14,8 @@ RUN npm run build && cd server && npm run build
 # Étape 2 : une image légère qui ne contient que le nécessaire.
 FROM node:22-slim
 ARG LOOKOUT_VERSION=""
+# Commit construit (affiché dans le bandeau du mode démo).
+ARG LOOKOUT_COMMIT=""
 # Canal de l'image : « edge » pour la bêta (chaque push sur main), « stable » sinon.
 # Le mode démo (LOOKOUT_DEMO=1) n'est possible que sur le canal edge.
 ARG LOOKOUT_CHANNEL=stable
@@ -22,7 +24,7 @@ LABEL org.opencontainers.image.title="Lookout" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.source="https://github.com/TheCraftLab/lookout"
 WORKDIR /app/server
-ENV NODE_ENV=production PORT=8090 DATA_DIR=/data STATIC_DIR=/app/dist LOOKOUT_VERSION=${LOOKOUT_VERSION}
+ENV NODE_ENV=production PORT=8090 DATA_DIR=/data STATIC_DIR=/app/dist LOOKOUT_VERSION=${LOOKOUT_VERSION} LOOKOUT_COMMIT=${LOOKOUT_COMMIT}
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/server/dist ./dist
