@@ -774,4 +774,6 @@ export const EN: Record<string, string> = {
   'Commentaires du relecteur : la personne avec qui tu partages un projet commente un passage, tu réponds et tu règles.': 'Reviewer comments: whoever you share a project with comments on a passage, you reply and resolve.',
   'Un onglet ou l\'appli sur téléphone se met à jour tout seul quand tu y reviens : plus besoin de F5.': 'A tab or the phone app updates by itself when you come back to it: no more F5.',
   'Pour l\'admin : une page « État du serveur » et un avis quand une nouvelle version sort.': 'For the admin: a "Server status" page and a notice when a new version is out.',
+  'Revenir au compte de la démo': 'Back to the demo account',
+  'Passer sur le compte de {name}': 'Switch to {name}\'s account',
 }

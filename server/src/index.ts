@@ -11,7 +11,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import path from 'node:path'
 import { DATA_DIR, countUsers, getDb, getSetting, openDb, publicUser, setSetting, userById, userByLogin, type Role } from './db.js'
 import {
-  MIN_PASSWORD, checkPassword, clearFailures, createSession, currentUser, destroySession, destroyUserSessions,
+  MIN_PASSWORD, checkPassword, clearFailures, createSession, currentUser, destroySession, destroyUserSessions, resumeDemo,
   hashPassword, isBlocked, recordFailure, requireAdmin, requireUser, tempPassword,
 } from './auth.js'
 import { EXPORT_FORMAT, countLibraryWords, extractLibrary, mergeImport, readLibrary, writeLibrary } from './library.js'
@@ -210,6 +210,32 @@ app.post('/api/login', async (req, res) => {
 app.post('/api/logout', (req, res) => {
   destroySession(req, res)
   res.json({ ok: true })
+})
+
+// Mode démo : revenir au compte de la démo après s'être déconnecté.
+app.post('/api/demo/resume', (_req, res) => {
+  if (!DEMO) return res.status(404).json({ error: 'not_found' })
+  resumeDemo(res)
+  res.json({ ok: true })
+})
+
+// Mode démo : passer d'un compte à l'autre sans mot de passe, pour tester à
+// plusieurs (partage, commentaires…). N'existe jamais en production.
+app.get('/api/demo/accounts', requireUser, (_req, res) => {
+  if (!DEMO) return res.status(404).json({ error: 'not_found' })
+  const users = getDb().prepare('SELECT id, name, login, role FROM users ORDER BY name COLLATE NOCASE').all()
+  res.json({ users })
+})
+app.post('/api/demo/switch', requireUser, (req, res) => {
+  if (!DEMO) return res.status(404).json({ error: 'not_found' })
+  const target = userById(Number(req.body?.userId))
+  if (!target) return res.status(404).json({ error: 'not_found' })
+  // Pas d'écran « choisis ton mot de passe » en passant d'un compte à l'autre.
+  if (target.must_change) getDb().prepare('UPDATE users SET must_change = 0 WHERE id = ?').run(target.id)
+  destroySession(req, res)
+  createSession(res, req, target.id, true)
+  resumeDemo(res)
+  res.json({ user: publicUser(userById(target.id)!) })
 })
 
 // ---------- Mon compte ----------
