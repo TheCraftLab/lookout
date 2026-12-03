@@ -536,8 +536,78 @@ a.chip.primary { color: var(--on-accent); }
 .dialogBtns .danger:not(:disabled):hover { background: var(--red); color: var(--on-accent); }
 .dialogBtns button:disabled { opacity: .45; cursor: default; }
 
+/* Interrupteur marche / arrêt (Réglages) */
+.toggle { position: relative; width: 46px; height: 28px; flex: none; border-radius: 14px; border: 0; padding: 0; background: var(--track); cursor: pointer; transition: background .18s; }
+.toggle .knob { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .18s; }
+.toggle.on { background: var(--blue); }
+.toggle.on .knob { transform: translateX(18px); }
+.toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .toggle, .toggle .knob { transition: none; } }
+
+/* Nouvelle page Univers (interrupteur univers-v2) */
+.uniPage.v2 { grid-template-columns: 250px minmax(0, 1fr); }
+.v2 .uniList { background: var(--side); gap: 2px; padding: 14px 12px; }
+.uniMenuWrap { position: relative; }
+.uniBtn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: none; text-align: left; padding: 6px 8px; border-radius: 7px; font: 600 15px var(--mono); color: var(--ink); cursor: pointer; min-height: 36px; }
+.uniBtn span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uniBtn:hover { background: var(--hover); }
+.uniMenu { left: 0; right: auto; }
+.uniMenu .menuHead b { font-weight: 600; font-size: 13.5px; }
+.uniInline { font: 600 15px var(--mono); padding: 6px 8px; border: 1px solid var(--blue); border-radius: 7px; background: var(--paper); color: var(--ink); width: 100%; }
+.uniTypes { display: flex; flex-direction: column; gap: 1px; margin: 8px 0 10px; }
+.uniTypes button { display: flex; align-items: center; gap: 9px; border: 0; background: none; padding: 7px 8px; border-radius: 7px; text-align: left; min-height: 36px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.uniTypes button:hover { background: var(--hover); }
+.uniTypes button.on { background: var(--blue-soft); color: var(--blue); font-weight: 500; }
+.uniTypes i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.uniTypes em { margin-left: auto; font-style: normal; color: var(--ui); font-size: 13px; }
+.v2 .search { margin: 4px 0 8px; background: var(--paper); color: var(--ink); }
+.v2 .add { border: 0; background: none; color: var(--blue); padding: 8px; text-align: left; cursor: pointer; }
+.entry.v2 { max-width: 700px; }
+.uniBack { display: none; border: 0; background: none; color: var(--blue); padding: 6px 0; margin-bottom: 6px; min-height: 40px; cursor: pointer; font-size: 14.5px; }
+.evHead { display: flex; gap: 18px; align-items: flex-start; }
+.evAv { border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; flex: none; }
+.evAv img { width: 84px; height: 84px; object-fit: cover; border-radius: 50%; display: block; }
+.evAv .av { font-size: 26px; }
+.evTitle { flex: 1; min-width: 0; }
+.evTitle .bigName { margin: 4px 0 6px; }
+.evChips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.aliasChip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 2px 4px 2px 10px; border-radius: 20px; border: 1px solid var(--line); background: var(--paper); }
+.aliasChip button { border: 0; background: none; color: var(--ui); font-size: 15px; line-height: 1; padding: 2px 5px; cursor: pointer; border-radius: 10px; }
+.aliasChip button:hover { color: var(--red); }
+.aliasInput { font: 13px var(--sans); padding: 4px 10px; border: 1px solid var(--blue); border-radius: 20px; background: var(--paper); color: var(--ink); width: 200px; }
+.ghostChip { display: inline-flex; align-items: center; font-size: 13px; padding: 3px 10px; min-height: 28px; border-radius: 20px; border: 1px dashed var(--line); background: none; color: var(--ui); cursor: pointer; }
+.ghostChip:hover, .ghostChip.on { color: var(--blue); border-color: var(--blue); }
+.evCited { display: block; border: 0; background: none; color: var(--blue); padding: 0; margin-top: 10px; font-size: 13.5px; cursor: pointer; text-align: left; }
+.evCited:disabled { color: var(--ui); cursor: default; }
+.evMore { position: relative; flex: none; }
+.moreBtn { width: 40px; height: 40px; border: 1px solid var(--line); background: var(--paper); border-radius: 8px; font-size: 18px; cursor: pointer; color: var(--ink); }
+.moreBtn:hover { background: var(--hover); }
+.evSec { margin-top: 30px; }
+.entry.v2 h3 { font: 600 15px var(--mono); margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.evField { display: block; width: calc(100% + 20px); padding: 8px 10px; margin: 0 -10px 4px; border-radius: 8px; text-align: left; font: inherit; color: inherit; }
+.evField > span { display: block; font-size: 12.5px; color: var(--ui); margin-bottom: 2px; }
+.evField.read { border: 0; background: none; cursor: text; }
+.evField.read:hover { background: var(--hover); }
+.evField p { margin: 0; white-space: pre-wrap; color: var(--ink-2); line-height: 1.55; }
+.evField p i { color: var(--ui); }
+.evField textarea, .evField input { width: 100%; font: 15px/1.5 var(--sans); color: var(--ink); padding: 8px 10px; border: 1px solid var(--blue); border-radius: 7px; resize: vertical; background: var(--paper); }
+.evField input { border-color: var(--line); }
+.evAdd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.v2 .rel { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.v2 .rel span { color: var(--ui); text-align: left; flex: 1; }
+.v2 .apps button { margin: 0 -6px; }
+@media (max-width: 900px) {
+  .uniPage.v2 { grid-template-columns: minmax(0, 1fr); }
+  .v2 .uniList { max-height: none; border-bottom: 0; }
+  .uniPage.v2.hasSel .uniList, .uniPage.v2:not(.hasSel) .uniDetail { display: none; }
+  .v2 .uniDetail { padding: 12px 16px 40px; }
+  .uniBack { display: inline-block; }
+  .evAv img, .evAv .av { width: 64px !important; height: 64px !important; }
+  .evField textarea, .evField input, .aliasInput, .v2 .search { font-size: 16px; }
+}
+
 /* Renommer une fiche partout */
-.renameBox { margin: 8px 0 10px; padding: 12px 14px; border: 1px solid var(--blue); border-radius: 8px; background: var(--blue-soft); }
+.renameBox { scroll-margin: 16px 0 96px; margin: 8px 0 10px; padding: 12px 14px; border: 1px solid var(--blue); border-radius: 8px; background: var(--blue-soft); }
 .renameBox p { margin: 0 0 8px; }
 .renameBox .check { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
 .renameBtns { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -691,3 +761,16 @@ a.chip.primary { color: var(--on-accent); }
 /* Instance de test (LOOKOUT_DEMO) : petit badge toujours visible, même en zen. */
 .demoBadge { position: fixed; left: 50%; top: 0; transform: translateX(-50%); z-index: 40; background: #d97706; color: #fff; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 2px 10px; border-radius: 0 0 6px 6px; pointer-events: auto; cursor: default; opacity: .9; }
 .demoBadge .demoVersion { text-transform: none; font-variant-numeric: tabular-nums; }
+
+/* Aperçu d'une fiche au survol d'un nom (fonction en test, #20) */
+.entryPreview { position: fixed; z-index: 30; width: 280px; max-width: calc(100vw - 24px); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px var(--shadow); padding: 12px; pointer-events: none; font: 14px/1.45 var(--sans); color: var(--ink); }
+.entryPreview header { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+.entryPreview img, .entryPreview .ini { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; }
+.entryPreview .ini { display: grid; place-items: center; color: #fff; font: 600 15px var(--sans); }
+.entryPreview b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entryPreview .type { font-size: 12px; font-weight: 600; }
+.entryPreview dl { margin: 6px 0 0; }
+.entryPreview dt { font-size: 12px; color: var(--ui); }
+.entryPreview dd { margin: 0 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.entryPreview .epHint { margin: 8px 0 0; font-size: 12px; color: var(--ui); }
+.panel h4.flagsHead { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line-soft); }

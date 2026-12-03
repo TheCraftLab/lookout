@@ -172,3 +172,28 @@ export function dateValue(d: string): number | null {
   if (!m) return null
   return Number(m[1]) + (Number(m[2] ?? 1) - 1) / 12 + (Number(m[3] ?? 1) - 1) / 372
 }
+
+// Des exemples de liens selon le type des deux fiches (de cette fiche vers
+// l'autre). Ils servent d'exemple dans le champ et de boutons à un clic :
+// un objet n'est pas « l'ancien collègue » de quelqu'un.
+export function relationSuggestions(from: EntryType, to: EntryType): string[] {
+  switch (`${from}>${to}`) {
+    case 'personnage>personnage': return [t('frère ou sœur de'), t('ami de'), t('ancien collègue de'), t('rival de')]
+    case 'personnage>lieu': return [t('habite'), t('travaille à'), t('est né à')]
+    case 'personnage>objet': return [t('possède'), t('a perdu'), t('cherche')]
+    case 'personnage>evenement': return [t('a vécu'), t('a causé'), t('témoin de')]
+    case 'personnage>concept': return [t('croit à'), t('connaît')]
+    case 'lieu>personnage': return [t('habité par'), t('gardé par')]
+    case 'lieu>lieu': return [t('se trouve dans'), t('proche de')]
+    case 'lieu>objet': return [t('abrite'), t('cache')]
+    case 'lieu>evenement': return [t('théâtre de')]
+    case 'objet>personnage': return [t('appartient à'), t('trouvé par'), t('fabriqué par')]
+    case 'objet>lieu': return [t('rangé dans'), t('trouvé à')]
+    case 'objet>objet': return [t('va avec'), t('fait partie de')]
+    case 'objet>evenement': return [t('utilisé pendant'), t('trace de')]
+    case 'evenement>personnage': return [t('implique'), t('vécu par')]
+    case 'evenement>lieu': return [t('a eu lieu à')]
+    case 'evenement>evenement': return [t('avant'), t('après'), t('cause de')]
+    default: return [t('lié à'), t('en rapport avec')]
+  }
+}

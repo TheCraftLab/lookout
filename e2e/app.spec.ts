@@ -127,6 +127,46 @@ test('renommer une fiche la renomme dans tout le texte', async ({ page }) => {
   await expect(page.locator('.small.ok')).toContainText('1 remplacement')
   await page.click('.tools >> text=Écrire')
   await expect(page.locator('textarea')).toHaveValue(/Puis Mirabelle/)
+  // Le renommage est bien parti sur le serveur (fiche et texte)
+  await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).toContain('Puis Mirabelle')
+  await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).toContain('"name":"Mirabelle"')
+})
+
+test('#20 : aperçu d\'une fiche au survol, derrière son interrupteur', async ({ page }) => {
+  await login(page)
+  // Une fiche toute neuve, créée depuis « @ », pour ne dépendre d'aucun autre test
+  await page.locator('textarea').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Ensuite @Oscar')
+  await page.keyboard.press('Enter')
+  await page.mouse.move(5, 5)
+  const name = page.locator('.mirror .nm', { hasText: 'Oscar' }).first()
+  const hoverName = async () => {
+    const box = (await name.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2)
+  }
+  // Éteint par défaut : rien au survol
+  await hoverName()
+  await page.waitForTimeout(600)
+  await expect(page.locator('.entryPreview')).toHaveCount(0)
+  // On l'allume dans Réglages > Fonctions en test
+  await openMore(page)
+  await page.click('.menu >> text=Réglages')
+  await expect(page.locator('.panel')).toContainText('Fonctions en test')
+  const sw = page.locator('.panel [role=switch][aria-label="Aperçu des fiches au survol"]')
+  await expect(sw).toHaveAttribute('aria-checked', 'false')
+  await sw.click()
+  await expect(sw).toHaveAttribute('aria-checked', 'true')
+  await page.locator('.panel').screenshot({ path: 'test-results/reglages-interrupteurs.png' })
+  await page.keyboard.press('Escape')
+  await hoverName()
+  await expect(page.locator('.entryPreview')).toContainText('Oscar')
+  await expect(page.locator('.entryPreview')).toContainText('Personnage')
+  await page.screenshot({ path: 'test-results/apercu-fiche.png' })
+  // Il disparaît quand la souris quitte le texte
+  await page.mouse.move(5, 5)
+  await expect(page.locator('.entryPreview')).toHaveCount(0)
 })
 
 test('thème sombre', async ({ page }) => {
@@ -183,6 +223,80 @@ test('sur téléphone : tiroir des chapitres et menu des outils', async ({ brows
   // L'appli est installable : le manifeste est servi
   const manifest = await (await page.request.get('/manifest.webmanifest')).json()
   expect(manifest.icons.length).toBeGreaterThan(1)
+})
+
+test('sur téléphone : l\'encadré « Remplacer partout » se montre après un renommage', async ({ browser }) => {
+  const phone = await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })
+  const page = await phone.newPage()
+  await login(page)
+  await page.tap('.burger')
+  await page.tap('.side >> text=Personnages')
+  await page.tap('.card >> text=Mirabelle')
+  const name = page.locator('.bigName')
+  await name.tap()
+  await name.fill('Mira')
+  await name.press('Enter')
+  const box = page.locator('.renameBox')
+  await expect(box).toContainText('« Mirabelle » apparaît')
+  // Tout l'encadré doit être à l'écran, bouton compris, sans avoir à faire défiler.
+  await expect(box).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: 'test-results/mobile-renommer.png' })
+  await page.tap('text=Remplacer partout')
+  await expect(page.locator('.small.ok')).toContainText('1 remplacement')
+  await phone.close()
+})
+
+test('nouvelle page Univers (interrupteur) : fiche lisible, champs à ajouter, liens adaptés', async ({ page, browser }) => {
+  await login(page)
+  // Une fiche neuve, liée à aucun autre test
+  await page.locator('textarea').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Le @Registre')
+  await expect(page.locator('.mentions')).toContainText('+ Créer : Personnage')
+  // On le crée comme objet
+  await page.locator('.mentions button', { hasText: 'Objet' }).click()
+  await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).toContain('"name":"Registre"')
+  // On allume l'interrupteur (le réglage lui-même est testé avec #20)
+  await page.evaluate(() => localStorage.setItem('lookout:flags', JSON.stringify({ 'univers-v2': true })))
+  await page.reload()
+  await expect(page.locator('textarea')).toBeVisible()
+  await showTools(page)
+  await page.click('.side >> text=Objets')
+  await expect(page.locator('.uniPage.v2')).toBeVisible()
+  await page.click('.uniList .card >> text=Registre')
+  // Champs vides : des boutons « + … » ; on en ouvre un, on écrit, il se lit comme du texte
+  await page.click('.evAdd >> text=+ Description')
+  await page.locator('.evField textarea').fill('Cahier toilé, une ligne par heure.')
+  await page.locator('.bigName').click()
+  await expect(page.locator('.evField.read')).toContainText('Cahier toilé')
+  // Un lien vers un personnage : exemples adaptés à un objet
+  await page.click('text=+ Lier à une fiche')
+  await page.locator('.relAdd select').selectOption({ label: 'Oscar (personnage)' })
+  await expect(page.locator('.relAdd input')).toHaveAttribute('placeholder', /appartient à/)
+  await page.click('.evAdd >> text=appartient à')
+  await page.locator('.relAdd button.chip').click()
+  await expect(page.locator('.v2 .rel')).toContainText('appartient à')
+  await page.screenshot({ path: 'test-results/univers-v2.png' })
+  await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).toContain('Cahier toilé')
+
+  // Sur téléphone : la liste, puis la fiche en grand, puis retour
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await phone.addInitScript(() => localStorage.setItem('lookout:flags', JSON.stringify({ 'univers-v2': true })))
+  const m = await phone.newPage()
+  await login(m)
+  await m.tap('.burger')
+  await m.tap('.side >> text=Objets')
+  await expect(m.locator('.side')).not.toBeInViewport()
+  await expect(m.locator('.uniTypes')).toBeInViewport()
+  await m.screenshot({ path: 'test-results/univers-v2-tel-liste.png' })
+  await m.tap('.uniList .card >> text=Registre')
+  await expect(m.locator('.uniList')).toBeHidden()
+  await expect(m.locator('.uniBack')).toBeVisible()
+  await expect(m.locator('.evHead')).toBeInViewport({ ratio: 1 })
+  await m.screenshot({ path: 'test-results/univers-v2-tel-fiche.png' })
+  await m.tap('.uniBack')
+  await expect(m.locator('.uniList')).toBeVisible()
+  await phone.close()
 })
 
 test("l'interface passe en anglais", async ({ page }) => {
