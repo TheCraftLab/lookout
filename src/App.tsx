@@ -104,9 +104,11 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   const [version, setVersion] = useState('')
   const [demo, setDemo] = useState(false) // instance de test : connexion automatique (bandeau « Bêta »)
   const [commit, setCommit] = useState('')
+  const [preview, setPreview] = useState(false) // image :pr-N (aperçu d'une PR)
   useEffect(() => {
-    void api_<{ version: string; demo?: boolean; commit?: string }>('/api/health').then((h) => {
+    void api_<{ version: string; demo?: boolean; commit?: string; channel?: string }>('/api/health').then((h) => {
       setVersion(h.version)
+      setPreview(h.channel === 'preview')
       setDemo(!!h.demo)
       setCommit(h.commit ?? '')
     }, () => {})
@@ -453,7 +455,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
       {sideOpen && <div className="sideShade" onClick={() => setSideOpen(false)} />}
       {demo && (
         <div className="demoBadge" role="status" title={t('Instance de test : tout visiteur est connecté automatiquement. Ne pas y mettre de vrais textes.')}>
-          {t('Bêta · mode démo')}{version && <span className="demoVersion"> · v{version}{commit && ` (${commit})`}</span>}
+          {preview ? t('Aperçu · mode démo') : t('Bêta · mode démo')}{version && <span className="demoVersion"> · v{version}{commit && ` (${commit})`}</span>}
         </div>
       )}
       <main className="main">

@@ -50,6 +50,7 @@ test('sans LOOKOUT_DEMO : rien ne change', () =>
   withServer({}, async (base) => {
     const health = await (await fetch(base + '/api/health')).json()
     assert.equal(health.demo, false)
+    assert.equal(health.channel, 'dev') // lancé depuis les sources
     assert.equal((await fetch(base + '/api/me')).status, 401)
   }))
 
@@ -57,6 +58,7 @@ test('image stable (production) : LOOKOUT_DEMO est ignoré', () =>
   withServer({ LOOKOUT_DEMO: '1', NODE_ENV: 'production' }, async (base) => {
     const health = await (await fetch(base + '/api/health')).json()
     assert.equal(health.demo, false)
+    assert.equal(health.channel, 'stable') // jamais de fonctions en test en prod
     assert.equal(health.needsSetup, true)
     assert.equal((await fetch(base + '/api/me')).status, 401)
   }))

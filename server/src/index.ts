@@ -19,7 +19,7 @@ import * as media from './media.js'
 import { mailEnabled, registerRecovery, validEmail } from './recovery.js'
 import { registerOffsite } from './offsite.js'
 import { lockedChapters, registerShares } from './shares.js'
-import { DEMO, setupDemo } from './demo.js'
+import { CHANNEL, DEMO, setupDemo } from './demo.js'
 import { backupPath, latestBackup, listBackups, makeBackup, restoreFrom, restoreFromUpload, saveAccountCopy, scheduleBackups } from './backups.js'
 
 // ---------- Réglages (variables d'environnement) ----------
@@ -116,6 +116,7 @@ app.get('/api/health', (_req, res) => {
     defaultLang: getSetting('default_lang', 'fr'),
     mailEnabled: mailEnabled(),
     demo: DEMO,
+    channel: CHANNEL, // stable, edge (bêta), preview (aperçu d'une PR) ou dev
     ...(DEMO && COMMIT ? { commit: COMMIT } : {}),
   })
 })
@@ -320,6 +321,8 @@ app.put('/api/library', requireUser, (req, res) => {
     res.status(409).json(bumpChapters(current, blocked))
     return
   }
+  for (const c of lockedDeletions(req.user!.id, current.library, library))
+    media.addVersion(req.user!.id, { chapterId: c.id, content: c.content, words: countWords(c.content), source: 'pendant un verrou' })
   const saved = writeLibrary(req.user!.id, current.revision + 1, library)
   res.json({ revision: saved.revision, savedAt: saved.savedAt })
 })
@@ -339,6 +342,22 @@ function lockedChanges(ownerId: number, stored: unknown, incoming: unknown): (Li
     const old = before?.projects?.find((p) => p.id === l.projectId)?.chapters?.find((c) => c.id === l.chapterId)
     const now = after.projects?.find((p) => p.id === l.projectId)?.chapters?.find((c) => c.id === l.chapterId)
     if (old && now && typeof now.content === 'string' && now.content !== old.content) out.push({ ...now, projectId: l.projectId })
+  }
+  return out
+}
+
+// Les chapitres tenus par un collaborateur que l'auteur supprime (seuls ou
+// avec leur projet). On ne bloque pas la suppression (la fusion la
+// rejouerait sans fin), mais on garde d'abord le dernier texte du
+// collaborateur dans l'historique de l'auteur.
+function lockedDeletions(ownerId: number, stored: unknown, incoming: unknown): LibChapter[] {
+  const before = stored as LibShape | null
+  const after = incoming as LibShape
+  const out: LibChapter[] = []
+  for (const l of lockedChapters(ownerId)) {
+    const old = before?.projects?.find((p) => p.id === l.projectId)?.chapters?.find((c) => c.id === l.chapterId)
+    const still = after.projects?.find((p) => p.id === l.projectId)?.chapters?.some((c) => c.id === l.chapterId)
+    if (old && typeof old.content === 'string' && !still) out.push(old)
   }
   return out
 }

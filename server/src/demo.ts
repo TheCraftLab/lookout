@@ -26,7 +26,7 @@ function readChannel(): string {
 
 export const CHANNEL = readChannel()
 const ASKED = process.env.LOOKOUT_DEMO === '1'
-export const DEMO = ASKED && (CHANNEL === 'edge' || CHANNEL === 'dev')
+export const DEMO = ASKED && (CHANNEL === 'edge' || CHANNEL === 'preview' || CHANNEL === 'dev')
 
 let demoId: number | null = null
 let demoLogin = ''
@@ -53,8 +53,8 @@ let demoVersion = ''
 // Au démarrage : on choisit (ou on crée) le compte de la démo.
 export async function setupDemo(version: string) {
   if (ASKED && !DEMO) {
-    console.warn(`LOOKOUT_DEMO ignoré : réservé à l'image :edge (canal actuel : ${CHANNEL}).`)
-    console.warn(`LOOKOUT_DEMO ignored: only the :edge image allows it (current channel: ${CHANNEL}).`)
+    console.warn(`LOOKOUT_DEMO ignoré : réservé aux images :edge et :pr-N (canal actuel : ${CHANNEL}).`)
+    console.warn(`LOOKOUT_DEMO ignored: only the :edge and :pr-N images allow it (current channel: ${CHANNEL}).`)
   }
   if (!DEMO) return
   demoVersion = version

@@ -20,6 +20,8 @@ Le code de Lookout est commenté en français, pour qu'on puisse l'apprendre en 
 | `App.tsx` | Assemble l'éditeur, les pages et les raccourcis |
 | `Root.tsx` | Avant l'éditeur : premier lancement, connexion, chargement des textes |
 | `lib/api.ts`, `lib/sync.ts`, `hooks/useSync.ts` | Parler au serveur, envoyer les textes, fusionner en cas de conflit |
+| `lib/flags.ts` | Les interrupteurs des fonctions en test (allumables en bêta, toujours éteints en prod) |
+| `lib/clock.ts` | Dater les modifications à l'heure du serveur |
 | `components/AuthScreens.tsx` | Écrans de premier lancement, de connexion, de nouveau mot de passe |
 | `components/AccountPages.tsx` | Mon compte, Comptes, Sauvegardes, Réglages de l'installation |
 | `lib/universe.ts` | Types de fiches, champs, reconnaissance des noms dans le texte, images |

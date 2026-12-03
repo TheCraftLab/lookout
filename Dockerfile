@@ -16,8 +16,9 @@ FROM node:22-slim
 ARG LOOKOUT_VERSION=""
 # Commit construit (affiché dans le bandeau du mode démo).
 ARG LOOKOUT_COMMIT=""
-# Canal de l'image : « edge » pour la bêta (chaque push sur main), « stable » sinon.
-# Le mode démo (LOOKOUT_DEMO=1) n'est possible que sur le canal edge.
+# Canal de l'image : « edge » pour la bêta (chaque push sur main), « preview » pour
+# l'aperçu d'une PR (image :pr-N), « stable » pour une release.
+# Le mode démo (LOOKOUT_DEMO=1) n'est possible que sur edge et preview.
 ARG LOOKOUT_CHANNEL=stable
 LABEL org.opencontainers.image.title="Lookout" \
       org.opencontainers.image.description="A distraction-free writing app with story-world cards, self-hosted." \
