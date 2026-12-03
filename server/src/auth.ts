@@ -97,11 +97,19 @@ declare module 'express-serve-static-core' {
   }
 }
 
+// Avec un mot de passe provisoire, on ne peut que lire son profil et
+// choisir son vrai mot de passe. Tout le reste attend (même hors de l'appli).
+const ALLOWED_BEFORE_CHANGE = new Set(['GET /api/me', 'POST /api/me/password'])
+
 // Les routes qui demandent d'être connecté.
 export function requireUser(req: Request, res: Response, next: NextFunction) {
   const user = currentUser(req)
   if (!user) {
     res.status(401).json({ error: 'not_logged_in' })
+    return
+  }
+  if (user.must_change && !ALLOWED_BEFORE_CHANGE.has(`${req.method} ${req.baseUrl}${req.path}`)) {
+    res.status(403).json({ error: 'must_change_password' })
     return
   }
   req.user = user
@@ -156,6 +164,13 @@ export function recordFailure(keys: string[]) {
 export function clearFailures(keys: string[]) {
   for (const k of keys) failures.delete(k)
 }
+
+// Les essais ratés dont le blocage est passé sont oubliés (sinon la liste
+// grossirait sans fin, une ligne par identifiant ou adresse essayés).
+export function forgetOldFailures(now = Date.now()) {
+  for (const [k, f] of failures) if (f.until < now) failures.delete(k)
+}
+setInterval(() => forgetOldFailures(), 15 * 60 * 1000).unref()
 
 // Nettoyage des sessions expirées, une fois par heure.
 setInterval(() => getDb()?.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now()), 60 * 60 * 1000).unref()

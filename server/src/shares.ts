@@ -64,6 +64,23 @@ function lockHolder(ownerId: number, projectId: string, chapterId: string, me: n
   return userById(row.user_id) ?? null
 }
 
+// Les chapitres d'un auteur qu'un collaborateur tient en ce moment.
+export function lockedChapters(ownerId: number): { projectId: string; chapterId: string }[] {
+  return getDb()
+    .prepare('SELECT project_id AS projectId, chapter_id AS chapterId FROM chapter_locks WHERE owner_id = ? AND user_id != ? AND expires_at >= ?')
+    .all(ownerId, ownerId, Date.now()) as { projectId: string; chapterId: string }[]
+}
+
+// Prend (ou renouvelle) le verrou d'un chapitre pour « me ».
+function takeLock(ownerId: number, projectId: string, chapterId: string, me: number) {
+  getDb()
+    .prepare(
+      `INSERT INTO chapter_locks (owner_id, project_id, chapter_id, user_id, expires_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(owner_id, project_id, chapter_id) DO UPDATE SET user_id = excluded.user_id, expires_at = excluded.expires_at`,
+    )
+    .run(ownerId, projectId, chapterId, me, Date.now() + LOCK_MS)
+}
+
 export function registerShares(app: Express) {
   const bad = (res: Response, error: string, status = 400) => res.status(status).json({ error })
 
@@ -156,8 +173,14 @@ export function registerShares(app: Express) {
     const { stored, lib, project } = findProject(ownerId, projectId)
     const chapter = project?.chapters.find((c) => c.id === chapterId)
     if (!lib || !chapter) return bad(res, 'not_found', 404)
+    // Personne d'autre ne tient le chapitre : on s'assure que c'est bien
+    // nous qui le tenons (verrou pris ou renouvelé), pour que l'auteur le
+    // voie verrouillé tant qu'on écrit.
+    takeLock(ownerId, projectId, chapterId, me.id)
     chapter.content = req.body.content
-    chapter.updatedAt = Date.now()
+    // Daté juste après la version remplacée, même si l'horloge de l'appareil
+    // de l'auteur avance : à la fusion, c'est bien ce texte qui gagne.
+    chapter.updatedAt = Math.max(Date.now(), (chapter.updatedAt || 0) + 1)
     const saved = writeLibrary(ownerId, stored.revision + 1, lib)
     res.json({ ok: true, updatedAt: chapter.updatedAt, revision: saved.revision })
   })
@@ -176,12 +199,7 @@ export function registerShares(app: Express) {
     if (holder) return res.json({ ok: false, holder: holder.name })
     // « peek » : on regarde seulement si le chapitre est libre, sans le prendre.
     if (req.body?.peek === true) return res.json({ ok: true })
-    getDb()
-      .prepare(
-        `INSERT INTO chapter_locks (owner_id, project_id, chapter_id, user_id, expires_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(owner_id, project_id, chapter_id) DO UPDATE SET user_id = excluded.user_id, expires_at = excluded.expires_at`,
-      )
-      .run(ownerId, projectId, chapterId, me.id, Date.now() + LOCK_MS)
+    takeLock(ownerId, projectId, chapterId, me.id)
     res.json({ ok: true })
   })
 

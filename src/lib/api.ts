@@ -1,6 +1,8 @@
 // Discuter avec le serveur de Lookout.
 // Le navigateur envoie tout seul le cookie de session : pas de jeton à gérer ici.
 
+import { noteServerDate } from './clock'
+
 export type Role = 'admin' | 'author'
 export type User = {
   id: number
@@ -35,6 +37,7 @@ export class OfflineError extends Error {}
 
 export async function api<T = Record<string, unknown>>(path: string, method = 'GET', body?: unknown): Promise<T> {
   let res: Response
+  const sentAt = Date.now()
   try {
     res = await fetch(path, {
       method,
@@ -45,6 +48,7 @@ export async function api<T = Record<string, unknown>>(path: string, method = 'G
   } catch {
     throw new OfflineError()
   }
+  noteServerDate(res.headers.get('date'), sentAt)
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(res.status, data?.error ?? 'error', data)
   return data as T

@@ -20,13 +20,14 @@ import {
 import { newUniverse, normalizeLibrary } from '../lib/migrate'
 import { newId, prepareLibrary, saveLibrary, today } from '../lib/storage'
 import { countWords } from '../lib/text'
+import { now } from '../lib/clock'
 import { t } from '../lib/i18n'
 
 export type SaveState = 'saved' | 'pending' | 'error'
 
 // Un chapitre neuf, avec tous ses champs.
 function makeChapter(title: string, content = ''): Chapter {
-  return { id: newId(), title, content, updatedAt: Date.now(), summary: '', status: 'brouillon', notes: [] }
+  return { id: newId(), title, content, updatedAt: now(), summary: '', status: 'brouillon', notes: [] }
 }
 
 const projectWords = (p: Project) => p.chapters.reduce((s, c) => s + countWords(c.content), 0)
@@ -72,7 +73,7 @@ export function useLibrary(initial: Library) {
   // Pareil, pour un changement du projet lui-même (nom, objectif, ordre des
   // chapitres...) : on note l'heure, pour qu'un autre appareil ne l'annule pas.
   const updateProjectMeta = (l: Library, id: string, change: (p: Project) => Project): Library =>
-    updateProject(l, id, (p) => ({ ...change(p), metaUpdatedAt: Date.now() }))
+    updateProject(l, id, (p) => ({ ...change(p), metaUpdatedAt: now() }))
 
   // Mots tapés depuis l'ouverture de l'appli (pour l'objectif de séance).
   const [typedSinceOpen, setTypedSinceOpen] = useState(0)
@@ -82,7 +83,7 @@ export function useLibrary(initial: Library) {
     setTypedSinceOpen((t) => t + delta)
     setLib((l) => {
       const next = updateProject(l, project.id, (p) => {
-        const updated = { ...p, chapters: p.chapters.map((c) => (c.id === chapter.id ? { ...c, content, updatedAt: Date.now() } : c)) }
+        const updated = { ...p, chapters: p.chapters.map((c) => (c.id === chapter.id ? { ...c, content, updatedAt: now() } : c)) }
         // On note le nombre de mots du projet pour aujourd'hui (courbe de l'objectif).
         return { ...updated, history: { ...p.history, [today()]: projectWords(updated) } }
       })
@@ -99,7 +100,7 @@ export function useLibrary(initial: Library) {
     setLib((l) =>
       updateProject(l, project.id, (p) => ({
         ...p,
-        chapters: p.chapters.map((c) => (c.id === chapterId ? { ...c, content, updatedAt: Date.now() } : c)),
+        chapters: p.chapters.map((c) => (c.id === chapterId ? { ...c, content, updatedAt: now() } : c)),
       })),
     )
 
@@ -123,7 +124,7 @@ export function useLibrary(initial: Library) {
     setLib((l) =>
       updateProject(l, project.id, (p) => ({
         ...p,
-        chapters: p.chapters.map((c) => (c.id === id ? { ...c, title, updatedAt: Date.now() } : c)),
+        chapters: p.chapters.map((c) => (c.id === id ? { ...c, title, updatedAt: now() } : c)),
       })),
     )
 
@@ -257,11 +258,11 @@ export function useLibrary(initial: Library) {
 
   const updateUniverse = (l: Library, id: string, change: (u: Universe) => Universe): Library => ({
     ...l,
-    universes: l.universes.map((u) => (u.id === id ? { ...change(u), updatedAt: Date.now() } : u)),
+    universes: l.universes.map((u) => (u.id === id ? { ...change(u), updatedAt: now() } : u)),
   })
 
   const addEntry = (type: EntryType, name = t('Nouvelle fiche')): string => {
-    const e: Entry = { id: newId(), type, name, aliases: [], fields: {}, relations: [], image: '', date: '', updatedAt: Date.now() }
+    const e: Entry = { id: newId(), type, name, aliases: [], fields: {}, relations: [], image: '', date: '', updatedAt: now() }
     setLib((l) => updateUniverse(l, universe.id, (u) => ({ ...u, entries: [...u.entries, e] })))
     return e.id
   }
@@ -270,7 +271,7 @@ export function useLibrary(initial: Library) {
     setLib((l) =>
       updateUniverse(l, universe.id, (u) => ({
         ...u,
-        entries: u.entries.map((e) => (e.id === id ? { ...e, ...patch, updatedAt: Date.now() } : e)),
+        entries: u.entries.map((e) => (e.id === id ? { ...e, ...patch, updatedAt: now() } : e)),
       })),
     )
 
@@ -281,7 +282,7 @@ export function useLibrary(initial: Library) {
         ...u,
         entries: u.entries
           .filter((e) => e.id !== id)
-          .map((e) => (e.relations.some((r) => r.targetId === id) ? { ...e, relations: e.relations.filter((r) => r.targetId !== id), updatedAt: Date.now() } : e)),
+          .map((e) => (e.relations.some((r) => r.targetId === id) ? { ...e, relations: e.relations.filter((r) => r.targetId !== id), updatedAt: now() } : e)),
       })),
     )
 
@@ -302,7 +303,7 @@ export function useLibrary(initial: Library) {
     setLib((l) =>
       updateProject(l, project.id, (p) => ({
         ...p,
-        chapters: p.chapters.map((c) => (c.id === id ? { ...c, ...patch, updatedAt: Date.now() } : c)),
+        chapters: p.chapters.map((c) => (c.id === id ? { ...c, ...patch, updatedAt: now() } : c)),
       })),
     )
 
@@ -331,7 +332,7 @@ export function useLibrary(initial: Library) {
       for (const c of chapters) {
         next = updateProject(next, c.projectId, (p) => ({
           ...p,
-          chapters: p.chapters.map((x) => (x.id === c.chapterId ? { ...x, content: c.content, updatedAt: Date.now() } : x)),
+          chapters: p.chapters.map((x) => (x.id === c.chapterId ? { ...x, content: c.content, updatedAt: now() } : x)),
         }))
       }
       for (const e of entries) {
@@ -339,7 +340,7 @@ export function useLibrary(initial: Library) {
           ...next,
           universes: next.universes.map((u) => ({
             ...u,
-            entries: u.entries.map((x) => (x.id === e.entryId ? { ...x, ...e.patch, updatedAt: Date.now() } : x)),
+            entries: u.entries.map((x) => (x.id === e.entryId ? { ...x, ...e.patch, updatedAt: now() } : x)),
           })),
         }
       }
@@ -352,7 +353,7 @@ export function useLibrary(initial: Library) {
     setLib((l) =>
       updateProject(l, project.id, (p) => ({
         ...p,
-        chapters: p.chapters.map((c) => (c.id === chapterId ? { ...c, notes: change(c.notes), updatedAt: Date.now() } : c)),
+        chapters: p.chapters.map((c) => (c.id === chapterId ? { ...c, notes: change(c.notes), updatedAt: now() } : c)),
       })),
     )
   const addNote = (note: Omit<MarginNote, 'id' | 'createdAt'>): string => {

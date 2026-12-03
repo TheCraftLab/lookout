@@ -10,7 +10,7 @@ import { createServer as createHttp } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { gunzipSync } from 'node:zlib'
+import { gunzipSync, gzipSync } from 'node:zlib'
 
 const PORT = 18000 + Math.floor(Math.random() * 1000)
 const BASE = `http://127.0.0.1:${PORT}`
@@ -47,7 +47,7 @@ const library = (text) => ({
 
 before(async () => {
   server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'dist/index.js'], {
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, STATIC_DIR: dataDir },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, STATIC_DIR: dataDir, IMPORT_MAX_MB: '5' },
     stdio: 'ignore',
   })
   // On attend que le serveur réponde.
@@ -195,6 +195,8 @@ describe('mot de passe oublié', () => {
     // Même réponse pour un compte qui n'existe pas
     assert.equal((await client()('/api/forgot', { method: 'POST', body: { login: 'personne' } })).status, 200)
     assert.equal((await client()('/api/forgot', { method: 'POST', body: { login: 'lea@test.fr' } })).status, 200)
+    // L'e-mail part après la réponse (pour ne rien trahir) : on l'attend un peu.
+    for (let i = 0; i < 50 && !mails.some((m) => m.includes('lea@test.fr')); i++) await new Promise((r) => setTimeout(r, 50))
     const mail = mails.find((m) => m.includes('lea@test.fr'))
     const token = mail.replace(/=\r\n/g, '').replace(/=3D/g, '=').match(/reset=([\w-]+)/)[1]
     assert.equal((await client()(`/api/reset-password?token=${token}`)).data.valid, true)
@@ -351,6 +353,116 @@ describe('partage entre comptes', () => {
     await admin(`/api/shares/p1/${leaId}`, { method: 'DELETE' })
     assert.deepEqual((await lea('/api/shared')).data.shared, [])
     assert.equal((await lea(`/api/shared/${adminId}/p1`)).status, 404)
+  })
+})
+
+describe('verrous côté serveur (#17)', () => {
+  let adminId = 0
+  const lockOf = () => admin('/api/locks', { method: 'POST', body: { ownerId: adminId, projectId: 'p1', chapterId: 'c1', peek: true } })
+  test('un collaborateur qui écrit prend le verrou, et sa version est datée après la précédente', async () => {
+    adminId = (await admin('/api/me')).data.user.id
+    // L'appareil de l'auteur avance d'un jour : son chapitre est daté dans le futur.
+    const cur = (await admin('/api/library')).data
+    const lib = structuredClone(cur.library)
+    const future = Date.now() + 86_400_000
+    lib.projects[0].chapters[0].updatedAt = future
+    assert.equal((await admin('/api/library', { method: 'PUT', body: { baseRevision: cur.revision, library: lib } })).status, 200)
+    await admin('/api/shares', { method: 'POST', body: { projectId: 'p1', targetId: leaId, mode: 'write' } })
+    // Léa écrit sans avoir demandé le verrou : le serveur le lui donne.
+    const w = await lea(`/api/shared/${adminId}/p1/chapters/c1`, { method: 'PUT', body: { content: 'Léa sans verrou' } })
+    assert.equal(w.status, 200)
+    assert.ok(w.data.updatedAt > future)
+    const l = await lockOf()
+    assert.equal(l.data.ok, false)
+    assert.equal(l.data.holder, 'Léa')
+  })
+  test("l'auteur ne peut pas écraser un chapitre que le collaborateur tient", async () => {
+    const cur = (await admin('/api/library')).data
+    const lib = structuredClone(cur.library)
+    lib.projects[0].chapters[0].content = "Tapé par l'auteur avant de voir le verrou"
+    lib.projects[0].chapters[0].updatedAt = Date.now() + 2 * 86_400_000
+    const r = await admin('/api/library', { method: 'PUT', body: { baseRevision: cur.revision, library: lib } })
+    assert.equal(r.status, 409)
+    const ch = r.data.library.projects[0].chapters[0]
+    assert.equal(ch.content, 'Léa sans verrou')
+    assert.ok(ch.updatedAt > lib.projects[0].chapters[0].updatedAt) // le texte de Léa gagnera la fusion
+    assert.equal((await admin('/api/library')).data.library.projects[0].chapters[0].content, 'Léa sans verrou')
+    // Les mots de l'auteur ne sont pas perdus : ils sont dans l'historique.
+    const v = await admin('/api/versions?chapter=c1')
+    assert.ok(v.data.versions.some((x) => x.source === 'pendant un verrou' && x.content.startsWith('Tapé par')))
+  })
+  test("le reste de la bibliothèque s'enregistre toujours", async () => {
+    const cur = (await admin('/api/library')).data
+    const lib = structuredClone(cur.library)
+    lib.projects[0].name = 'Roman (renommé)'
+    assert.equal((await admin('/api/library', { method: 'PUT', body: { baseRevision: cur.revision, library: lib } })).status, 200)
+    lib.projects[0].name = 'Roman'
+    await admin('/api/library', { method: 'PUT', body: { baseRevision: cur.revision + 1, library: lib } })
+    await lea('/api/locks/release', { method: 'POST', body: { ownerId: adminId, projectId: 'p1', chapterId: 'c1' } })
+    await admin(`/api/shares/p1/${leaId}`, { method: 'DELETE' })
+  })
+})
+
+describe('durcissement (#17)', () => {
+  test('en-têtes de sécurité sur les réponses', async () => {
+    const r = await fetch(BASE + '/api/health')
+    assert.equal(r.headers.get('x-frame-options'), 'DENY')
+    assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+    assert.match(r.headers.get('content-security-policy'), /youtube-nocookie/)
+  })
+  test("sans connexion, un envoi de plus de 1 Mo est refusé, en JSON", async () => {
+    const big = 'x'.repeat(2 * 1024 * 1024)
+    const r = await client()('/api/login', { method: 'POST', body: { login: 'camille', password: big } })
+    assert.equal(r.status, 413)
+    assert.equal(r.data.error, 'too_large')
+    const l = await client()('/api/library', { method: 'PUT', body: { baseRevision: 0, library: { projects: [], big } } })
+    assert.equal(l.status, 413)
+  })
+  test('connecté, un gros texte passe', async () => {
+    const cur = (await admin('/api/library')).data
+    const lib = structuredClone(cur.library)
+    lib.projects[0].chapters[0].content = 'y'.repeat(3 * 1024 * 1024)
+    const r = await admin('/api/library', { method: 'PUT', body: { baseRevision: cur.revision, library: lib } })
+    assert.equal(r.status, 200)
+  })
+  test('du JSON illisible répond en JSON', async () => {
+    const r = await fetch(BASE + '/api/login', { method: 'POST', headers: { Origin: BASE, 'Content-Type': 'application/json' }, body: '{pas du json' })
+    assert.equal(r.status, 400)
+    assert.equal((await r.json()).error, 'bad_request')
+  })
+  test("une « bombe » gzip à l'import est refusée sans faire tomber le serveur", async () => {
+    const bomb = gzipSync(Buffer.alloc(20 * 1024 * 1024, 32)) // 20 Mo d'espaces, plafond de test à 5 Mo
+    const r = await fetch(BASE + '/api/me/import', { method: 'POST', headers: { Origin: BASE, Cookie: await cookieOf(admin) }, body: bomb })
+    assert.equal(r.status, 400)
+    assert.equal((await r.json()).error, 'bad_file')
+    assert.equal((await fetch(BASE + '/api/health')).status, 200)
+  })
+  test('avec un mot de passe provisoire, seul le changement de mot de passe est permis', async () => {
+    const made = await admin('/api/admin/users', { method: 'POST', body: { name: 'Noé', login: 'noe' } })
+    const noe = client()
+    await noe('/api/login', { method: 'POST', body: { login: 'noe', password: made.data.tempPassword } })
+    assert.equal((await noe('/api/me')).status, 200)
+    const blocked = await noe('/api/library')
+    assert.equal(blocked.status, 403)
+    assert.equal(blocked.data.error, 'must_change_password')
+    assert.equal((await noe('/api/me', { method: 'PATCH', body: { name: 'Pirate' } })).status, 403)
+    await noe('/api/me/password', { method: 'POST', body: { current: made.data.tempPassword, next: 'unvraimotdepasse' } })
+    assert.equal((await noe('/api/library')).status, 200)
+    await admin(`/api/admin/users/${made.data.user.id}`, { method: 'DELETE' })
+  })
+  test('deux inscriptions simultanées au même identifiant : une seule passe, sans erreur 500', async () => {
+    await admin('/api/admin/settings', { method: 'PATCH', body: { openRegistration: true } })
+    const body = { name: 'Double', login: 'double', password: 'motdepasse123' }
+    const rs = await Promise.all([client()('/api/register', { method: 'POST', body }), client()('/api/register', { method: 'POST', body })])
+    assert.deepEqual(rs.map((r) => r.status).sort(), [200, 409])
+    assert.equal(rs.find((r) => r.status === 409).data.error, 'login_taken')
+    await admin('/api/admin/settings', { method: 'PATCH', body: { openRegistration: false } })
+    const id = rs.find((r) => r.status === 200).data.user.id
+    await admin(`/api/admin/users/${id}`, { method: 'DELETE' })
+  })
+  test('une sauvegarde manuelle est marquée comme telle', async () => {
+    const made = await admin('/api/admin/backups', { method: 'POST' })
+    assert.match(made.data.name, /-manuelle/)
   })
 })
 

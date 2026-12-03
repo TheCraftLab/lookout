@@ -2,6 +2,40 @@
 
 All notable changes to Lookout. / Les changements de Lookout.
 
+## 1.3.2
+
+### English
+
+**Security and robustness** (#17). Nothing changes in daily use.
+- Account import: a small trap file that would decompress to a huge size is refused instead of filling the server's memory.
+- Requests from visitors who are not logged in are limited to 1 MB. The 50 MB limit for texts now only applies to logged-in accounts.
+- The list of failed logins forgets entries once their block is over (it used to grow forever).
+- "Forgot password" answers right away and sends the email afterwards, so the response time no longer reveals whether an account exists.
+- Security headers on every response: a Content Security Policy (only Lookout's own files, plus the YouTube player of the background sound), no display inside another site's frame, and a stricter referrer policy.
+- A shared chapter held by a collaborator can no longer be changed by the owner on the server side. If the owner typed a few words just before seeing the lock, they are kept in the chapter's version history ("during a lock") and the collaborator's text wins.
+- A collaborator writing to a shared chapter now always holds its lock, and their edit is always dated after the version it replaces.
+- The app dates its changes with the server's clock when the device's clock is off by more than a few seconds, so a device set to the wrong time can no longer make an old version win.
+- With a temporary password, the API only allows changing it (it used to be enforced by the app only).
+- Two sign-ups with the same login at the same moment: the second one gets a clean "login taken" error. Unexpected errors now answer in JSON.
+- Demo mode (beta) checks its account on each request: after a restore, it picks the first admin again instead of a wrong or missing account.
+- A manual backup is now named `-manuelle` and no longer replaces the nightly one. It is still sent to the WebDAV storage.
+
+### Français
+
+**Sécurité et robustesse** (#17). Rien ne change à l'usage.
+- Import d'un compte : un petit fichier piégé qui gonflerait énormément à la décompression est refusé, au lieu de remplir la mémoire du serveur.
+- Les envois d'un visiteur non connecté sont limités à 1 Mo. La limite de 50 Mo pour les textes ne vaut plus que pour un compte connecté.
+- La liste des connexions ratées oublie les entrées dont le blocage est passé (elle grossissait sans fin).
+- « Mot de passe oublié » répond tout de suite et envoie l'e-mail ensuite : la durée de réponse ne révèle plus si un compte existe.
+- En-têtes de sécurité sur toutes les réponses : une politique de contenu (CSP : seulement les fichiers de Lookout, plus le lecteur YouTube du fond sonore), pas d'affichage dans le cadre d'un autre site, et une politique de référent plus stricte.
+- Un chapitre partagé tenu par un collaborateur ne peut plus être changé par l'auteur, côté serveur. Si l'auteur a tapé quelques mots juste avant de voir le verrou, ils sont gardés dans l'historique des versions du chapitre (« pendant un verrou ») et le texte du collaborateur gagne.
+- Un collaborateur qui écrit dans un chapitre partagé en tient toujours le verrou, et sa modification est toujours datée après la version qu'elle remplace.
+- L'appli date ses modifications avec l'horloge du serveur quand celle de l'appareil se trompe de plus de quelques secondes : un appareil mal réglé ne peut plus faire gagner une vieille version.
+- Avec un mot de passe provisoire, l'API ne permet que de le changer (c'était imposé par l'appli seulement).
+- Deux inscriptions au même identifiant au même moment : la seconde reçoit une erreur propre « identifiant pris ». Les erreurs imprévues répondent en JSON.
+- Mode démo (bêta) : il vérifie son compte à chaque requête. Après une restauration, il reprend le premier admin au lieu d'un compte faux ou disparu.
+- Une sauvegarde manuelle porte maintenant `-manuelle` dans son nom et ne remplace plus celle de la nuit. Elle part toujours sur le stockage WebDAV.
+
 ## 1.3.1
 
 ### English

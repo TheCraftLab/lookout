@@ -12,7 +12,6 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { getDb, getSetting, userById, type User } from './db.js'
-import { hashPassword } from './auth.js'
 
 // Le canal est écrit dans un fichier au moment de construire l'image :
 // une variable d'environnement ne peut pas le changer.
@@ -30,6 +29,26 @@ const ASKED = process.env.LOOKOUT_DEMO === '1'
 export const DEMO = ASKED && (CHANNEL === 'edge' || CHANNEL === 'dev')
 
 let demoId: number | null = null
+let demoLogin = ''
+
+// Le premier admin de la base, créé s'il n'y en a aucun.
+// Son mot de passe ne peut jamais servir : on est connecté d'office.
+function pickDemo(version: string): User | null {
+  const db = getDb()
+  const admin = db.prepare("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1").get() as { id: number } | undefined
+  let id = admin?.id
+  if (id === undefined) {
+    const r = db
+      .prepare('INSERT INTO users (name, login, pass_hash, role, lang, must_change, created_at, seen_version) VALUES (?, ?, ?, ?, ?, 0, ?, ?)')
+      .run('Démo', 'demo', 'demo$' + randomBytes(24).toString('base64url'), 'admin', getSetting('default_lang', 'fr'), new Date().toISOString(), version)
+    id = Number(r.lastInsertRowid)
+  }
+  const u = userById(id) ?? null
+  demoId = u?.id ?? null
+  demoLogin = u?.login ?? ''
+  return u
+}
+let demoVersion = ''
 
 // Au démarrage : on choisit (ou on crée) le compte de la démo.
 export async function setupDemo(version: string) {
@@ -38,17 +57,8 @@ export async function setupDemo(version: string) {
     console.warn(`LOOKOUT_DEMO ignored: only the :edge image allows it (current channel: ${CHANNEL}).`)
   }
   if (!DEMO) return
-  const db = getDb()
-  const admin = db.prepare("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1").get() as { id: number } | undefined
-  if (admin) demoId = admin.id
-  else {
-    // Mot de passe aléatoire jamais affiché : on n'en a pas besoin, on est connecté d'office.
-    const r = db
-      .prepare('INSERT INTO users (name, login, pass_hash, role, lang, must_change, created_at, seen_version) VALUES (?, ?, ?, ?, ?, 0, ?, ?)')
-      .run('Démo', 'demo', await hashPassword(randomBytes(24).toString('base64url')), 'admin', getSetting('default_lang', 'fr'), new Date().toISOString(), version)
-    demoId = Number(r.lastInsertRowid)
-  }
-  const u = userById(demoId)
+  demoVersion = version
+  const u = pickDemo(version)
   console.warn('==================================================================')
   console.warn(` MODE DÉMO : tout visiteur est connecté en « ${u?.login} » (admin).`)
   console.warn(` DEMO MODE: every visitor is logged in as "${u?.login}" (admin).`)
@@ -57,6 +67,12 @@ export async function setupDemo(version: string) {
 }
 
 // Le compte à utiliser quand le visiteur n'a pas de session (ou null).
+// Après une restauration, la base a changé : le numéro retenu peut viser un
+// autre compte, ou plus aucun. On vérifie donc à chaque fois que c'est bien
+// le même compte admin, et sinon on en choisit un à nouveau.
 export function demoUser(): User | null {
-  return DEMO && demoId !== null ? (userById(demoId) ?? null) : null
+  if (!DEMO) return null
+  const u = demoId !== null ? userById(demoId) : undefined
+  if (u && u.login === demoLogin && u.role === 'admin') return u
+  return pickDemo(demoVersion)
 }
