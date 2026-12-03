@@ -74,3 +74,49 @@ test('mode démo : si le compte de la démo n\'est plus admin (restauration), on
     assert.equal(now.role, 'admin')
     assert.equal(now.login, made.user.login)
   }))
+
+test('mode démo : après « Se déconnecter », on peut se connecter à un autre compte', () =>
+  withServer({ LOOKOUT_DEMO: '1' }, async (base) => {
+    const h = { Origin: base, 'Content-Type': 'application/json' }
+    const out = await fetch(base + '/api/logout', { method: 'POST', headers: h })
+    const cookie = out.headers.getSetCookie().find((c) => c.startsWith('lookout_nodemo='))
+    assert.ok(cookie, 'cookie posé')
+    const jar = { ...h, Cookie: cookie.split(';')[0] }
+    // Plus de connexion d'office : l'écran de connexion s'affiche.
+    assert.equal((await fetch(base + '/api/me', { headers: jar })).status, 401)
+    // « Revenir au compte de la démo » enlève le cookie.
+    const back = await fetch(base + '/api/demo/resume', { method: 'POST', headers: jar })
+    assert.equal(back.status, 200)
+    assert.match(back.headers.getSetCookie().join(), /lookout_nodemo=;/)
+  }))
+
+test('sans mode démo : pas de cookie à la déconnexion, pas de route de reprise', () =>
+  withServer({}, async (base) => {
+    const h = { Origin: base, 'Content-Type': 'application/json' }
+    const out = await fetch(base + '/api/logout', { method: 'POST', headers: h })
+    assert.ok(!out.headers.getSetCookie().some((c) => c.startsWith('lookout_nodemo=')))
+    assert.equal((await fetch(base + '/api/demo/resume', { method: 'POST', headers: h })).status, 404)
+  }))
+
+test('mode démo : passer d\'un compte à l\'autre sans mot de passe', () =>
+  withServer({ LOOKOUT_DEMO: '1' }, async (base) => {
+    const h = { Origin: base, 'Content-Type': 'application/json' }
+    const made = await (await fetch(base + '/api/admin/users', { method: 'POST', headers: h, body: JSON.stringify({ name: 'Léa', login: 'lea', role: 'author' }) })).json()
+    const list = (await (await fetch(base + '/api/demo/accounts')).json()).users
+    assert.deepEqual(list.map((u) => u.login).sort(), ['demo', 'lea'])
+    const r = await fetch(base + '/api/demo/switch', { method: 'POST', headers: h, body: JSON.stringify({ userId: made.user.id }) })
+    assert.equal(r.status, 200)
+    const session = r.headers.getSetCookie().filter((c) => c.startsWith('lookout_session=')).pop()
+    const me = await (await fetch(base + '/api/me', { headers: { Cookie: session.split(';')[0] } })).json()
+    assert.equal(me.user.login, 'lea')
+    assert.equal(me.user.mustChange, false) // pas de mot de passe à choisir
+    assert.equal((await fetch(base + '/api/demo/switch', { method: 'POST', headers: h, body: JSON.stringify({ userId: 999 }) })).status, 404)
+  }))
+
+test('sans mode démo : impossible de changer de compte sans mot de passe', () =>
+  withServer({}, async (base) => {
+    const h = { Origin: base, 'Content-Type': 'application/json' }
+    // Pas connecté : refusé avant même de savoir si la route existe.
+    assert.notEqual((await fetch(base + '/api/demo/switch', { method: 'POST', headers: h, body: JSON.stringify({ userId: 1 }) })).status, 200)
+    assert.notEqual((await fetch(base + '/api/demo/accounts')).status, 200)
+  }))

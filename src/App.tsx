@@ -131,6 +131,18 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
     setNewsClosed(true)
     void api_<{ user: User }>('/api/me', 'PATCH', { seenVersion: true }).then((r) => onUserChange(r.user), () => {})
   }
+  // Bêta (mode démo) : passer d'un compte à l'autre sans se déconnecter.
+  const [accounts, setAccounts] = useState<{ id: number; name: string; login: string }[]>([])
+  useEffect(() => {
+    if (!demo || !menuOpen) return
+    void api_<{ users: { id: number; name: string; login: string }[] }>('/api/demo/accounts').then((r) => setAccounts(r.users)).catch(() => setAccounts([]))
+  }, [demo, menuOpen])
+  const switchTo = async (id: number) => {
+    await sync.pushNow()
+    await api_('/api/demo/switch', 'POST', { userId: id })
+    forgetCache()
+    location.reload()
+  }
   const logout = async () => {
     try {
       await api_('/api/logout', 'POST', {})
@@ -579,6 +591,9 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
                   <button role="menuitem" onClick={() => openAccount('compte')}>{t('Mon compte')}</button>
                   <button role="menuitem" onClick={() => { setMenuOpen(false); setView('write'); setTourOpen(true) }}>{t('Revoir le tutoriel')}</button>
                   {user.role === 'admin' && <button role="menuitem" onClick={() => openAccount('etat')}>{t('Administration')}</button>}
+                  {demo && accounts.filter((a) => a.id !== user.id).map((a) => (
+                    <button key={a.id} role="menuitem" onClick={() => void switchTo(a.id)}>{t('Passer sur le compte de {name}', { name: a.name })}</button>
+                  ))}
                   {logoutWarn ? (
                     <>
                       <p className="small">{t('Des modifications ne sont pas encore arrivées sur le serveur. En te déconnectant maintenant, tu les perds.')}</p>

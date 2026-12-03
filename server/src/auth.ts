@@ -3,7 +3,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { NextFunction, Request, Response } from 'express'
 import { getDb, publicUser, userById, type User } from './db.js'
-import { demoUser } from './demo.js'
+import { DEMO, demoUser } from './demo.js'
 
 // ---------- Mots de passe ----------
 // On ne garde jamais le mot de passe lui-même, seulement une « empreinte »
@@ -64,6 +64,15 @@ export function destroySession(req: Request, res: Response) {
   const token = readCookie(req, COOKIE)
   if (token) getDb().prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(token))
   res.clearCookie(COOKIE, { path: '/' })
+  // En mode démo, se déconnecter montre l'écran de connexion (pour essayer un
+  // autre compte) au lieu de reconnecter aussitôt au compte de la démo.
+  if (DEMO) res.cookie(NO_DEMO, '1', { httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' })
+}
+
+// Mode démo : ce navigateur ne veut plus être connecté d'office.
+export const NO_DEMO = 'lookout_nodemo'
+export function resumeDemo(res: Response) {
+  res.clearCookie(NO_DEMO, { path: '/' })
 }
 
 export function destroyUserSessions(userId: number) {
@@ -81,13 +90,15 @@ function readCookie(req: Request, name: string): string | null {
 // Qui est connecté ? (ou null)
 export function currentUser(req: Request): User | null {
   const token = readCookie(req, COOKIE)
-  // Pas de session : en mode démo, on est connecté d'office (voir demo.ts).
-  if (!token) return demoUser()
+  // Pas de session : en mode démo, on est connecté d'office (voir demo.ts),
+  // sauf si on s'est déconnecté exprès sur ce navigateur.
+  const demo = () => (readCookie(req, NO_DEMO) ? null : demoUser())
+  if (!token) return demo()
   const row = getDb().prepare('SELECT user_id, expires_at FROM sessions WHERE token_hash = ?').get(sha256(token)) as
     | { user_id: number; expires_at: number }
     | undefined
-  if (!row || row.expires_at < Date.now()) return demoUser()
-  return userById(row.user_id) ?? demoUser()
+  if (!row || row.expires_at < Date.now()) return demo()
+  return userById(row.user_id) ?? demo()
 }
 
 // On ajoute « user » aux requêtes, pour TypeScript.

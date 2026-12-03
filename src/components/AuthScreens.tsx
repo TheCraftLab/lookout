@@ -176,6 +176,13 @@ export function LoginScreen({ health, onDone, onForgot }: { health: Health; onDo
             </button>
           </p>
         )}
+        {health.demo && (
+          <p className="small">
+            <button type="button" className="link" onClick={() => void api('/api/demo/resume', 'POST').then(() => location.reload())}>
+              {t('Revenir au compte de la démo')}
+            </button>
+          </p>
+        )}
       </form>
     </AuthBox>
   )

@@ -1,7 +1,7 @@
 {
   "name": "lookout-server",
   "private": true,
-  "version": "1.3.2",
+  "version": "1.4.0",
   "type": "module",
   "scripts": {
     "dev": "tsc -w & node --disable-warning=ExperimentalWarning --watch dist/index.js",

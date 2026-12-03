@@ -767,4 +767,13 @@ export const EN: Record<string, string> = {
   'Sélectionne un passage du texte, puis clique ici.': 'Select a passage of the text, then click here.',
   'Aucun commentaire dans ce chapitre.': 'No comments in this chapter.',
   'Réglés ({n})': 'Resolved ({n})',
+  // Nouveautés 1.4.0
+  'Comparer deux versions d\'un chapitre : dans « Versions du chapitre », « Comparer » montre ce qui a été ajouté et retiré, mot à mot.': 'Compare two versions of a chapter: in "Chapter versions", "Compare" shows what was added and removed, word by word.',
+  'Le statut de chaque chapitre (idée, brouillon, à relire, fini) en pastille dans la colonne de gauche.': 'Each chapter\'s status (idea, draft, to review, done) as a dot in the left column.',
+  'Export EPUB, pour te relire sur téléphone ou liseuse.': 'EPUB export, to reread on a phone or an e-reader.',
+  'Commentaires du relecteur : la personne avec qui tu partages un projet commente un passage, tu réponds et tu règles.': 'Reviewer comments: whoever you share a project with comments on a passage, you reply and resolve.',
+  'Un onglet ou l\'appli sur téléphone se met à jour tout seul quand tu y reviens : plus besoin de F5.': 'A tab or the phone app updates by itself when you come back to it: no more F5.',
+  'Pour l\'admin : une page « État du serveur » et un avis quand une nouvelle version sort.': 'For the admin: a "Server status" page and a notice when a new version is out.',
+  'Revenir au compte de la démo': 'Back to the demo account',
+  'Passer sur le compte de {name}': 'Switch to {name}\'s account',
 }
