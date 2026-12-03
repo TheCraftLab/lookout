@@ -17,6 +17,7 @@ export type Flag = { id: string; label: string; help: string }
 
 // Les fonctions en test en ce moment (libellés traduits à l'affichage).
 export const FLAGS: Flag[] = [
+  { id: 'univers-v2', label: 'Nouvelle page Univers', help: 'Une page Univers plus claire : la fiche se lit comme un texte, les champs vides deviennent des boutons, et sur téléphone la liste et la fiche sont deux écrans.' },
   { id: 'apercu-fiches', label: 'Aperçu des fiches au survol', help: 'Survole un nom de ton univers dans le texte pour voir sa fiche (#20).' },
 ]
 
