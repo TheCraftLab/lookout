@@ -27,7 +27,7 @@ All notable changes to Lookout. / Les changements de Lookout.
 
 **Fixed**
 - Demo mode (beta): "Log out" now shows the login screen, to try another account, instead of logging back in to the demo account at once. A link brings the demo account back.
-- Demo mode (beta): the account menu lists every account, to switch from one to another without a password (handy to test sharing and comments). Never available on stable.
+- Demo mode (beta): Administration > Accounts has a "Switch to this account" button next to each account (no password), and other accounts switch back to the admin from their menu (handy to test sharing and comments). Never available on stable.
 - A tab or the phone app that comes back to the front catches up with changes made elsewhere right away, and an open tab checks every minute: no more F5 (#32).
 - On phones, the "Replace everywhere" box after renaming an entry scrolls into view.
 - Link examples now match the two cards: an object "belongs to" someone, it is not their "former colleague".
@@ -55,7 +55,7 @@ All notable changes to Lookout. / Les changements de Lookout.
 
 **Corrigé**
 - Mode démo (bêta) : « Se déconnecter » montre l'écran de connexion, pour essayer un autre compte, au lieu de reconnecter aussitôt au compte de la démo. Un lien ramène au compte de la démo.
-- Mode démo (bêta) : le menu du compte liste tous les comptes, pour passer de l'un à l'autre sans mot de passe (pratique pour tester le partage et les commentaires). Jamais disponible en version stable.
+- Mode démo (bêta) : Administration > Comptes a un bouton « Passer sur ce compte » à côté de chaque compte (sans mot de passe), et les autres comptes reviennent à l'admin depuis leur menu (pratique pour tester le partage et les commentaires). Jamais disponible en version stable.
 - Un onglet ou l'appli sur téléphone qui revient au premier plan récupère tout de suite les changements faits ailleurs, et un onglet ouvert vérifie chaque minute : plus besoin de F5 (#32).
 - Sur téléphone, l'encadré « Remplacer partout » après le renommage d'une fiche défile à la vue.
 - Les exemples de liens s'adaptent aux deux fiches : un objet « appartient à » quelqu'un, il n'est pas son « ancien collègue ».

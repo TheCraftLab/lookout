@@ -776,4 +776,6 @@ export const EN: Record<string, string> = {
   'Pour l\'admin : une page « État du serveur » et un avis quand une nouvelle version sort.': 'For the admin: a "Server status" page and a notice when a new version is out.',
   'Revenir au compte de la démo': 'Back to the demo account',
   'Passer sur le compte de {name}': 'Switch to {name}\'s account',
+  'Passer sur ce compte': 'Switch to this account',
+  'Bêta seulement : sans mot de passe': 'Beta only: no password needed',
 }
