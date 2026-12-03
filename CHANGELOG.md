@@ -2,6 +2,18 @@
 
 All notable changes to Lookout. / Les changements de Lookout.
 
+## Unreleased / À venir
+
+### English
+
+**New**
+- **Demo mode for test instances** (`LOOKOUT_DEMO=1`, `:edge` image only): no login needed, every visitor is logged in to the first admin account (created if missing), and a "Beta · demo mode" badge stays visible. The `:latest` image ignores the variable.
+
+### Français
+
+**Nouveautés**
+- **Mode démo pour les instances de test** (`LOOKOUT_DEMO=1`, image `:edge` seulement) : plus besoin de se connecter, tout visiteur arrive sur le premier compte admin (créé s'il n'existe pas), avec un badge « Bêta · mode démo » toujours visible. L'image `:latest` ignore la variable.
+
 ## 1.3.0
 
 ### English

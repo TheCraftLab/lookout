@@ -14,6 +14,9 @@ RUN npm run build && cd server && npm run build
 # Étape 2 : une image légère qui ne contient que le nécessaire.
 FROM node:22-slim
 ARG LOOKOUT_VERSION=""
+# Canal de l'image : « edge » pour la bêta (chaque push sur main), « stable » sinon.
+# Le mode démo (LOOKOUT_DEMO=1) n'est possible que sur le canal edge.
+ARG LOOKOUT_CHANNEL=stable
 LABEL org.opencontainers.image.title="Lookout" \
       org.opencontainers.image.description="A distraction-free writing app with story-world cards, self-hosted." \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
@@ -24,6 +27,8 @@ COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/server/dist ./dist
 COPY --from=build /app/dist /app/dist
+# Écrit dans un fichier (et non une variable) : on ne peut pas le changer au lancement.
+RUN echo "$LOOKOUT_CHANNEL" > /app/server/CHANNEL
 # Les données (base SQLite + sauvegardes) vivent hors de l'image.
 RUN mkdir -p /data && chown node:node /data
 # Commande de secours : docker exec lookout lookout-reset <identifiant>

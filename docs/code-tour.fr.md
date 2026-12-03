@@ -57,6 +57,7 @@ Pour un nouveau texte, écris-le en français dans `t()`, puis ajoute sa ligne d
 | `offsite.ts` | Copie des sauvegardes sur un stockage WebDAV |
 | `recovery.ts` | Mot de passe oublié : e-mail (SMTP) et lien |
 | `reset.ts` | Commande de secours `lookout-reset` |
+| `demo.ts` | Mode démo de la bêta (`LOOKOUT_DEMO`), avec son double verrou |
 | `shares.ts` | Partage de projets entre comptes et verrous de chapitre |
 
 ## L'API

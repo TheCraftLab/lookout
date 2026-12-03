@@ -4,6 +4,8 @@
 
 export const EN: Record<string, string> = {
   // ---------- Connexion et premier lancement ----------
+  'Bêta · mode démo': 'Beta · demo mode',
+  'Instance de test : tout visiteur est connecté automatiquement. Ne pas y mettre de vrais textes.': 'Test instance: every visitor is logged in automatically. Do not put real writing here.',
   'Bienvenue sur Lookout': 'Welcome to Lookout',
   "Crée le compte administrateur. C'est lui qui créera les comptes des autres.": 'Create the admin account. It is the one that creates accounts for everyone else.',
   "Cet écran n'apparaît qu'une fois, tant qu'aucun compte n'existe.": 'This screen only shows once, while no account exists.',

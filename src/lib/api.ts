@@ -15,7 +15,7 @@ export type User = {
   tourDone: boolean
   seenVersion: string // dernière version dont on a vu les nouveautés
 }
-export type Health = { ok: boolean; version: string; needsSetup: boolean; openRegistration: boolean; defaultLang: 'fr' | 'en'; mailEnabled: boolean }
+export type Health = { ok: boolean; version: string; needsSetup: boolean; openRegistration: boolean; defaultLang: 'fr' | 'en'; mailEnabled: boolean; demo?: boolean }
 
 // Une erreur du serveur, avec son code (« bad_credentials », « login_taken »...).
 export class ApiError extends Error {

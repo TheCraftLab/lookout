@@ -19,6 +19,7 @@ import * as media from './media.js'
 import { mailEnabled, registerRecovery, validEmail } from './recovery.js'
 import { registerOffsite } from './offsite.js'
 import { registerShares } from './shares.js'
+import { DEMO, setupDemo } from './demo.js'
 import { backupPath, latestBackup, listBackups, makeBackup, restoreFrom, restoreFromUpload, saveAccountCopy, scheduleBackups } from './backups.js'
 
 // ---------- Réglages (variables d'environnement) ----------
@@ -78,6 +79,7 @@ app.get('/api/health', (_req, res) => {
     openRegistration: getSetting('open_registration', '0') === '1',
     defaultLang: getSetting('default_lang', 'fr'),
     mailEnabled: mailEnabled(),
+    demo: DEMO,
   })
 })
 
@@ -451,6 +453,7 @@ if (existsSync(STATIC_DIR)) {
   })
 }
 
+await setupDemo(VERSION)
 scheduleBackups()
 app.listen(PORT, () => {
   console.log(`Lookout ${VERSION} est prêt sur le port ${PORT} (données : ${DATA_DIR})`)

@@ -3,6 +3,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import type { NextFunction, Request, Response } from 'express'
 import { getDb, publicUser, userById, type User } from './db.js'
+import { demoUser } from './demo.js'
 
 // ---------- Mots de passe ----------
 // On ne garde jamais le mot de passe lui-même, seulement une « empreinte »
@@ -80,12 +81,13 @@ function readCookie(req: Request, name: string): string | null {
 // Qui est connecté ? (ou null)
 export function currentUser(req: Request): User | null {
   const token = readCookie(req, COOKIE)
-  if (!token) return null
+  // Pas de session : en mode démo, on est connecté d'office (voir demo.ts).
+  if (!token) return demoUser()
   const row = getDb().prepare('SELECT user_id, expires_at FROM sessions WHERE token_hash = ?').get(sha256(token)) as
     | { user_id: number; expires_at: number }
     | undefined
-  if (!row || row.expires_at < Date.now()) return null
-  return userById(row.user_id) ?? null
+  if (!row || row.expires_at < Date.now()) return demoUser()
+  return userById(row.user_id) ?? demoUser()
 }
 
 // On ajoute « user » aux requêtes, pour TypeScript.

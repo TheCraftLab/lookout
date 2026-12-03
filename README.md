@@ -97,8 +97,11 @@ Your data lives in the `lookout-data` volume and is never touched by an update.
 | `DATA_DIR` | `/data` | Database and backups |
 | `BACKUPS_KEPT` | `30` | Number of backups kept |
 | `TZ` | UTC | Time zone (the nightly backup runs at 3 AM) |
+| `LOOKOUT_DEMO` | (empty) | `1` = demo mode for a test instance: automatic login to the first admin account (created if missing), visible "Beta" badge. **`:edge` image only**, ignored by `:latest`. |
 
 Language, open registration and accounts are managed from the app (Administration).
+
+**Locked-out admin (forgotten password):** `docker exec lookout lookout-reset` lists the accounts, `docker exec lookout lookout-reset <username>` gives a temporary password.
 
 ## Backups
 

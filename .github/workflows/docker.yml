@@ -41,6 +41,9 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: LOOKOUT_VERSION=${{ steps.meta.outputs.version }}
+          # edge = bêta (push sur main) : seul canal où LOOKOUT_DEMO=1 est permis.
+          build-args: |
+            LOOKOUT_VERSION=${{ steps.meta.outputs.version }}
+            LOOKOUT_CHANNEL=${{ startsWith(github.ref, 'refs/tags/') && 'stable' || 'edge' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

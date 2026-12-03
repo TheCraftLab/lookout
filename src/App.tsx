@@ -102,8 +102,12 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   }
   // Après une mise à jour : la fenêtre « Nouveautés », une seule fois (après le tutoriel).
   const [version, setVersion] = useState('')
+  const [demo, setDemo] = useState(false) // instance de test : connexion automatique (bandeau « Bêta »)
   useEffect(() => {
-    void api_<{ version: string }>('/api/health').then((h) => setVersion(h.version), () => {})
+    void api_<{ version: string; demo?: boolean }>('/api/health').then((h) => {
+      setVersion(h.version)
+      setDemo(!!h.demo)
+    }, () => {})
   }, [])
   const [newsClosed, setNewsClosed] = useState(false)
   const showNews = !tourOpen && !newsClosed && version !== '' && user.seenVersion !== version && hasNews(version)
@@ -442,6 +446,11 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         onEditExercise={(id) => { setExDialog(id); setSideOpen(false) }}
       />
       {sideOpen && <div className="sideShade" onClick={() => setSideOpen(false)} />}
+      {demo && (
+        <div className="demoBadge" role="status" title={t('Instance de test : tout visiteur est connecté automatiquement. Ne pas y mettre de vrais textes.')}>
+          {t('Bêta · mode démo')}
+        </div>
+      )}
       <main className="main">
         <header className="top">
           <button className="mobileOnly burger" aria-label={t('Chapitres et projets')} aria-expanded={sideOpen} onClick={() => setSideOpen((o) => !o)}>☰</button>
