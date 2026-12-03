@@ -4,7 +4,7 @@
 // une fois, puis effacés d'ici.
 
 import { ApiError, OfflineError, api } from './api'
-import { done, openDb } from './versions'
+import { LEGACY_DB, done, openDb } from './versions'
 
 export type SoundFile = { id: string; name: string; addedAt: number; size?: number }
 type LocalSound = SoundFile & { blob: Blob }
@@ -52,11 +52,11 @@ export async function removeSound(id: string): Promise<void> {
 // Les sons gardés dans ce navigateur par une ancienne version : on les envoie.
 export async function flushLocalSounds(): Promise<void> {
   try {
-    const db = await openDb()
+    const db = await openDb(LEGACY_DB) // seule l'ancienne base commune peut en contenir
     const local = (await done(db.transaction('sounds').objectStore('sounds').getAll())) as LocalSound[]
     for (const s of local) {
       await addSound(new File([s.blob], s.name, { type: s.blob.type }), s.id)
-      await done((await openDb()).transaction('sounds', 'readwrite').objectStore('sounds').delete(s.id))
+      await done(db.transaction('sounds', 'readwrite').objectStore('sounds').delete(s.id))
     }
   } catch {
     /* hors ligne ou fichier refusé : on réessaiera à la prochaine ouverture */

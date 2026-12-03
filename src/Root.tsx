@@ -11,6 +11,7 @@ import { merge, pull } from './lib/sync'
 import { loadCachedLibrary, loadSyncMeta, newLibrary, prepareLibrary, quickHash, setStorageUser } from './lib/storage'
 import { ChangePasswordScreen, ForgotScreen, LoginScreen, ResetPasswordScreen, ServerDownScreen, SetupScreen } from './components/AuthScreens'
 import type { Library } from './types'
+import { setVersionsUser } from './lib/versions'
 import { setLang, t } from './lib/i18n'
 
 export type Boot = { library: Library; revision: number; serverJson: string }
@@ -29,6 +30,7 @@ type State =
 // si elle a des modifications pas encore envoyées (écrites hors ligne).
 async function loadBoot(user: User): Promise<Boot> {
   setStorageUser(user.id)
+  setVersionsUser(user.id)
   const server = await pull()
   const local = loadCachedLibrary()
   const meta = loadSyncMeta()

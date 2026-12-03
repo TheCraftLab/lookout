@@ -39,6 +39,12 @@ function readVersion(): string {
 openDb()
 const app = express()
 app.disable('x-powered-by')
+// Le navigateur suit toujours le type annoncé : un fichier ne peut pas se
+// faire passer pour une page web (un « son » qui contiendrait du HTML).
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  next()
+})
 // Derrière un reverse proxy (Caddy, Nginx) sur le réseau local : on lui fait
 // confiance pour savoir si la connexion est en HTTPS.
 app.set('trust proxy', 'loopback, linklocal, uniquelocal')
@@ -321,10 +327,21 @@ function importMedia(userId: number, data: unknown) {
       if (typeof v.content === 'string' && typeof v.chapterId === 'string')
         media.addVersion(userId, { chapterId: v.chapterId, content: v.content, words: Number(v.words) || 0, source: str(v.source, 40), createdAt: Number(v.createdAt) || undefined })
   if (Array.isArray(d.sounds)) {
+    // Les mêmes règles qu'à l'envoi d'un son : un vrai fichier audio, pas
+    // trop lourd, et la place du compte respectée. Les autres sont ignorés.
     const mine = new Set(media.listSounds(userId).map((s) => s.id))
-    for (const s of d.sounds as Record<string, unknown>[])
-      if (typeof s.id === 'string' && typeof s.data === 'string' && !mine.has(s.id))
-        media.addSound(userId, { id: s.id, name: str(s.name, 120), mime: str(s.mime, 60) || 'audio/mpeg', data: Buffer.from(s.data, 'base64'), addedAt: Number(s.addedAt) || undefined })
+    let total = media.soundsTotal(userId)
+    for (const s of d.sounds as Record<string, unknown>[]) {
+      if (typeof s.id !== 'string' || typeof s.data !== 'string' || mine.has(s.id)) continue
+      const mime = str(s.mime, 60) || 'audio/mpeg'
+      const data = Buffer.from(s.data, 'base64')
+      if (!mime.startsWith('audio/') || !data.length || data.length > media.SOUND_MAX || total + data.length > media.SOUNDS_TOTAL_MAX) continue
+      const id = s.id.slice(0, 20).replace(/[^a-z0-9]/gi, '')
+      if (!id || mine.has(id)) continue
+      media.addSound(userId, { id, name: str(s.name, 120), mime, data, addedAt: Number(s.addedAt) || undefined })
+      mine.add(id)
+      total += data.length
+    }
   }
 }
 

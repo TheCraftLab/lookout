@@ -69,6 +69,10 @@ export function useLibrary(initial: Library) {
     ...l,
     projects: l.projects.map((p) => (p.id === id ? change(p) : p)),
   })
+  // Pareil, pour un changement du projet lui-même (nom, objectif, ordre des
+  // chapitres...) : on note l'heure, pour qu'un autre appareil ne l'annule pas.
+  const updateProjectMeta = (l: Library, id: string, change: (p: Project) => Project): Library =>
+    updateProject(l, id, (p) => ({ ...change(p), metaUpdatedAt: Date.now() }))
 
   // Mots tapés depuis l'ouverture de l'appli (pour l'objectif de séance).
   const [typedSinceOpen, setTypedSinceOpen] = useState(0)
@@ -110,7 +114,7 @@ export function useLibrary(initial: Library) {
   const addChapter = () => {
     const c = makeChapter(t('Chapitre {n}', { n: project.chapters.length + 1 }))
     setLib((l) => ({
-      ...updateProject(l, project.id, (p) => ({ ...p, chapters: [...p.chapters, c] })),
+      ...updateProjectMeta(l, project.id, (p) => ({ ...p, chapters: [...p.chapters, c] })),
       currentChapterId: c.id,
     }))
   }
@@ -119,7 +123,7 @@ export function useLibrary(initial: Library) {
     setLib((l) =>
       updateProject(l, project.id, (p) => ({
         ...p,
-        chapters: p.chapters.map((c) => (c.id === id ? { ...c, title } : c)),
+        chapters: p.chapters.map((c) => (c.id === id ? { ...c, title, updatedAt: Date.now() } : c)),
       })),
     )
 
@@ -128,7 +132,7 @@ export function useLibrary(initial: Library) {
       if (project.chapters.length <= 1) return l // on garde toujours au moins un chapitre
       const rest = project.chapters.filter((c) => c.id !== id)
       return {
-        ...updateProject(l, project.id, (p) => ({ ...p, chapters: rest })),
+        ...updateProjectMeta(l, project.id, (p) => ({ ...p, chapters: rest })),
         currentChapterId: l.currentChapterId === id ? rest[0].id : l.currentChapterId,
         deleted: [...l.deleted, id],
       }
@@ -136,7 +140,7 @@ export function useLibrary(initial: Library) {
 
   const moveChapter = (id: string, delta: -1 | 1) =>
     setLib((l) =>
-      updateProject(l, project.id, (p) => {
+      updateProjectMeta(l, project.id, (p) => {
         const i = p.chapters.findIndex((c) => c.id === id)
         const j = i + delta
         if (i < 0 || j < 0 || j >= p.chapters.length) return p
@@ -167,7 +171,7 @@ export function useLibrary(initial: Library) {
 
   const archiveProject = (id: string, archived: boolean) =>
     setLib((l) => {
-      const next = updateProject(l, id, (p) => ({ ...p, archived }))
+      const next = updateProjectMeta(l, id, (p) => ({ ...p, archived }))
       return archived ? leaveProject(next, id) : next
     })
 
@@ -195,7 +199,7 @@ export function useLibrary(initial: Library) {
   // Modifier l'énoncé (ou faire d'un projet existant un exercice)
   const setExercise = (id: string, f: ExerciseForm) =>
     setLib((l) =>
-      updateProject(l, id, (p) => ({
+      updateProjectMeta(l, id, (p) => ({
         ...p,
         name: f.title.trim() || p.name,
         goal: { words: f.words, deadline: f.deadline },
@@ -210,22 +214,22 @@ export function useLibrary(initial: Library) {
     )
   const toggleConstraint = (projectId: string, constraintId: string) =>
     setLib((l) =>
-      updateProject(l, projectId, (p) =>
+      updateProjectMeta(l, projectId, (p) =>
         p.exercise
           ? { ...p, exercise: { ...p.exercise, constraints: p.exercise.constraints.map((c) => (c.id === constraintId ? { ...c, done: !c.done } : c)) } }
           : p,
       ),
     )
   const setExerciseDone = (id: string, done: boolean) =>
-    setLib((l) => updateProject(l, id, (p) => (p.exercise ? { ...p, exercise: { ...p.exercise, done } } : p)))
+    setLib((l) => updateProjectMeta(l, id, (p) => (p.exercise ? { ...p, exercise: { ...p.exercise, done } } : p)))
 
   const renameProject = (id: string, name: string) =>
-    setLib((l) => updateProject(l, id, (p) => ({ ...p, name })))
+    setLib((l) => updateProjectMeta(l, id, (p) => ({ ...p, name })))
 
   const importChapters = (chapters: { title: string; content: string }[]) => {
     const list = chapters.map((c) => makeChapter(c.title, c.content))
     setLib((l) => ({
-      ...updateProject(l, project.id, (p) => ({ ...p, chapters: [...p.chapters, ...list] })),
+      ...updateProjectMeta(l, project.id, (p) => ({ ...p, chapters: [...p.chapters, ...list] })),
       currentChapterId: list[0].id,
     }))
   }
@@ -286,11 +290,11 @@ export function useLibrary(initial: Library) {
   // Crée un univers vide et le donne au projet en cours.
   const addUniverse = (name: string) => {
     const u = newUniverse(name)
-    setLib((l) => ({ ...updateProject(l, project.id, (p) => ({ ...p, universeId: u.id })), universes: [...l.universes, u] }))
+    setLib((l) => ({ ...updateProjectMeta(l, project.id, (p) => ({ ...p, universeId: u.id })), universes: [...l.universes, u] }))
   }
 
   const setProjectUniverse = (universeId: string) =>
-    setLib((l) => updateProject(l, project.id, (p) => ({ ...p, universeId })))
+    setLib((l) => updateProjectMeta(l, project.id, (p) => ({ ...p, universeId })))
 
   // ---------- Plan et objectif ----------
 
@@ -305,7 +309,7 @@ export function useLibrary(initial: Library) {
   // Déplace un chapitre à une nouvelle position (glisser-déposer).
   const reorderChapter = (id: string, toIndex: number) =>
     setLib((l) =>
-      updateProject(l, project.id, (p) => {
+      updateProjectMeta(l, project.id, (p) => {
         const from = p.chapters.findIndex((c) => c.id === id)
         if (from < 0) return p
         const chapters = [...p.chapters]
@@ -315,7 +319,7 @@ export function useLibrary(initial: Library) {
       }),
     )
 
-  const setProjectGoal = (goal: ProjectGoal) => setLib((l) => updateProject(l, project.id, (p) => ({ ...p, goal })))
+  const setProjectGoal = (goal: ProjectGoal) => setLib((l) => updateProjectMeta(l, project.id, (p) => ({ ...p, goal })))
 
   // Chercher et remplacer : applique d'un coup les nouveaux textes.
   const applyReplacements = (
@@ -364,7 +368,8 @@ export function useLibrary(initial: Library) {
     const idea: Idea = { id: newId(), text, createdAt: Date.now(), projectId: project.id, chapterId: chapter.id }
     setLib((l) => ({ ...l, ideas: [idea, ...l.ideas] }))
   }
-  const deleteIdea = (id: string) => setLib((l) => ({ ...l, ideas: l.ideas.filter((i) => i.id !== id) }))
+  // L'identifiant va dans « deleted » : un autre appareil ne la fera pas revenir.
+  const deleteIdea = (id: string) => setLib((l) => ({ ...l, ideas: l.ideas.filter((i) => i.id !== id), deleted: [...l.deleted, id] }))
 
   const setSettings = (s: Partial<Settings>) => setLib((l) => ({ ...l, settings: { ...l.settings, ...s } }))
 

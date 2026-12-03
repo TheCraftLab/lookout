@@ -269,8 +269,9 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   }, [])
   // À l'ouverture : ce qui était resté dans ce navigateur part sur le serveur.
   useEffect(() => {
-    void flushLocalVersions()
+    void flushLocalVersions(new Set(api.lib.projects.flatMap((p) => p.chapters.map((c) => c.id))))
     void flushLocalSounds()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => {
     const id = setInterval(() => snapshot('auto'), SNAPSHOT_EVERY_MS)
@@ -526,7 +527,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
                       <button role="menuitem" className="danger" onClick={logout}>{t('Se déconnecter quand même')}</button>
                     </>
                   ) : (
-                    <button role="menuitem" onClick={() => (sync.status === 'synced' ? void logout() : setLogoutWarn(true))}>{t('Se déconnecter')}</button>
+                    <button role="menuitem" onClick={() => void sync.pushNow().then((sent) => (sent ? logout() : setLogoutWarn(true)))}>{t('Se déconnecter')}</button>
                   )}
                 </div>
               )}

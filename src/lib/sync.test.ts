@@ -49,3 +49,43 @@ describe('merge', () => {
     expect(merge(pc, phone).ideas.map((i) => i.text).sort()).toEqual(['Idée du PC', 'Idée du téléphone'])
   })
 })
+
+// Changements faits sur un autre appareil (bugs #8, #9, #10)
+describe('merge, réglages du projet et idées', () => {
+  it('garde le renommage du projet fait sur l\'autre appareil', () => {
+    const [pc, phone] = twoDevices()
+    phone.projects[0] = { ...phone.projects[0], name: 'Nouveau nom', metaUpdatedAt: 5000 }
+    expect(merge(pc, phone).projects[0].name).toBe('Nouveau nom')
+    expect(merge(phone, pc).projects[0].name).toBe('Nouveau nom')
+  })
+  it('garde l\'ordre des chapitres du côté le plus récent', () => {
+    const [pc, phone] = twoDevices()
+    const chap = pc.projects[0].chapters[0]
+    const two = { ...chap, id: 'c2', title: 'Deux' }
+    pc.projects[0].chapters = [chap, two]
+    phone.projects[0] = { ...phone.projects[0], chapters: [two, chap], metaUpdatedAt: 5000 }
+    expect(merge(pc, phone).projects[0].chapters.map((c) => c.id)).toEqual(['c2', chap.id])
+  })
+  it('les chapitres restent départagés un par un', () => {
+    const [pc, phone] = twoDevices()
+    phone.projects[0] = { ...phone.projects[0], name: 'Nouveau nom', metaUpdatedAt: 5000 }
+    pc.projects[0].chapters[0] = { ...pc.projects[0].chapters[0], content: 'Écrit sur le PC', updatedAt: Date.now() + 1000 }
+    const merged = merge(pc, phone).projects[0]
+    expect(merged.name).toBe('Nouveau nom')
+    expect(merged.chapters[0].content).toBe('Écrit sur le PC')
+  })
+  it('garde le titre de chapitre renommé ailleurs', () => {
+    const [pc, phone] = twoDevices()
+    const c = phone.projects[0].chapters[0]
+    phone.projects[0].chapters[0] = { ...c, title: 'Titre neuf', updatedAt: c.updatedAt + 1 }
+    expect(merge(pc, phone).projects[0].chapters[0].title).toBe('Titre neuf')
+  })
+  it('une idée supprimée ne revient pas', () => {
+    const [pc, phone] = twoDevices()
+    const idea = { id: 'i1', text: 'Idée', createdAt: 1, projectId: '', chapterId: '' }
+    phone.ideas.push(idea)
+    pc.deleted.push('i1') // supprimée sur le PC
+    expect(merge(pc, phone).ideas).toEqual([])
+    expect(merge(phone, pc).ideas).toEqual([])
+  })
+})

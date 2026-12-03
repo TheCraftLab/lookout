@@ -13,15 +13,33 @@ export type Version = {
   createdAt: number
 }
 
-const DB_NAME = 'lookout'
+// Une base par compte : sur un ordinateur partagé, les versions en attente
+// de l'un ne partent jamais sur le compte de l'autre. Les anciennes versions
+// de l'appli utilisaient une seule base, « lookout », pour tout le monde.
+export const LEGACY_DB = 'lookout'
+let dbName = LEGACY_DB
+export function setVersionsUser(userId: number) {
+  dbName = `${LEGACY_DB}:${userId}`
+}
 const STORE = 'versions'
 const MAX_PER_CHAPTER = 30 // au-delà, on efface les plus anciennes
 
-// Ouvre la base. Le numéro de version sert à la faire évoluer :
+// Ouvre la base (une seule connexion par base, gardée ouverte).
+// Le numéro de version sert à la faire évoluer :
 // 1 = versions des chapitres, 2 = ajout de tes fichiers audio.
-export function openDb(): Promise<IDBDatabase> {
+const connections = new Map<string, Promise<IDBDatabase>>()
+export function openDb(name = dbName): Promise<IDBDatabase> {
+  let conn = connections.get(name)
+  if (!conn) {
+    conn = openFresh(name)
+    conn.catch(() => connections.delete(name)) // on réessaiera la prochaine fois
+    connections.set(name, conn)
+  }
+  return conn
+}
+function openFresh(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 2)
+    const req = indexedDB.open(name, 2)
     // Appelé quand la base est créée ou passe à une version plus récente
     req.onupgradeneeded = () => {
       const db = req.result
@@ -31,7 +49,15 @@ export function openDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains('sounds')) db.createObjectStore('sounds', { keyPath: 'id' })
     }
-    req.onsuccess = () => resolve(req.result)
+    req.onsuccess = () => {
+      const db = req.result
+      // Un autre onglet veut mettre la base à niveau : on la lui laisse.
+      db.onversionchange = () => {
+        db.close()
+        connections.delete(name)
+      }
+      resolve(db)
+    }
     req.onerror = () => reject(req.error)
   })
 }
@@ -50,9 +76,9 @@ export function done<T>(req: IDBRequest<T>): Promise<T> {
 // Si le serveur ne répond pas, la version attend dans le navigateur
 // (IndexedDB) et part au prochain envoi réussi.
 
-async function localVersions(chapterId?: string): Promise<Version[]> {
+async function localVersions(chapterId?: string, name = dbName): Promise<Version[]> {
   try {
-    const db = await openDb()
+    const db = await openDb(name)
     const store = db.transaction(STORE).objectStore(STORE)
     const all = (await done(chapterId ? store.index('byChapter').getAll(chapterId) : store.getAll())) as Version[]
     return all
@@ -61,8 +87,8 @@ async function localVersions(chapterId?: string): Promise<Version[]> {
   }
 }
 
-async function deleteLocal(id: number) {
-  const db = await openDb()
+async function deleteLocal(id: number, name = dbName) {
+  const db = await openDb(name)
   await done(db.transaction(STORE, 'readwrite').objectStore(STORE).delete(id))
 }
 
@@ -88,7 +114,7 @@ export async function addVersion(v: Omit<Version, 'id' | 'createdAt'>): Promise<
   const version = { ...v, createdAt: Date.now() }
   try {
     await send(version)
-    void flushLocalVersions() // le serveur répond : on envoie ce qui attendait
+    void flushLocalVersions() // le serveur répond : on envoie ce qui attendait (base du compte)
   } catch {
     try {
       const db = await openDb()
@@ -101,19 +127,27 @@ export async function addVersion(v: Omit<Version, 'id' | 'createdAt'>): Promise<
 
 // Envoie au serveur les versions restées dans ce navigateur
 // (hors ligne, ou créées avant la 1.1), puis les efface d'ici.
+// « myChapters » : les chapitres du compte connecté. Dans l'ancienne base
+// commune, on ne prend que les versions de ces chapitres-là : celles d'un
+// autre compte restent où elles sont.
 let flushing = false
-export async function flushLocalVersions(): Promise<void> {
+export async function flushLocalVersions(myChapters?: Set<string>): Promise<void> {
   if (flushing) return
   flushing = true
   try {
-    for (const v of (await localVersions()).sort((a, b) => a.createdAt - b.createdAt)) {
-      const { id, ...rest } = v
-      await send(rest)
-      if (id !== undefined) await deleteLocal(id)
-    }
+    await flushFrom(dbName)
+    if (myChapters && dbName !== LEGACY_DB) await flushFrom(LEGACY_DB, (v) => myChapters.has(v.chapterId))
   } catch {
     /* on réessaiera plus tard */
   } finally {
     flushing = false
+  }
+}
+
+async function flushFrom(name: string, keep: (v: Version) => boolean = () => true) {
+  for (const v of (await localVersions(undefined, name)).filter(keep).sort((a, b) => a.createdAt - b.createdAt)) {
+    const { id, ...rest } = v
+    await send(rest)
+    if (id !== undefined) await deleteLocal(id, name)
   }
 }

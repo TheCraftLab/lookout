@@ -248,6 +248,25 @@ describe('versions et sons sur le serveur', () => {
     const up = await fetch(BASE + '/api/sounds?name=x', { method: 'POST', headers: { Origin: BASE, Cookie: await cookieOf(admin), 'Content-Type': 'text/html' }, body: '<script>' })
     assert.equal(up.status, 400)
   })
+  test('les fichiers sont servis avec « nosniff »', async () => {
+    const got = await admin('/api/sounds/pluie', { raw: true })
+    assert.equal(got.headers.get('x-content-type-options'), 'nosniff')
+  })
+  test("l'import d'un compte applique les règles des sons", async () => {
+    const file = {
+      format: 'lookout-account',
+      library: library('Importé'),
+      sounds: [
+        { id: 'piege', name: 'Piège', mime: 'text/html', data: Buffer.from('<script>alert(1)</script>').toString('base64') },
+        { id: 'pluie2', name: 'Pluie 2', mime: 'audio/mpeg', data: Buffer.from('ID3 autre faux mp3').toString('base64') },
+      ],
+    }
+    const r = await fetch(BASE + '/api/me/import', { method: 'POST', headers: { Origin: BASE, Cookie: await cookieOf(admin), 'Content-Type': 'application/octet-stream' }, body: JSON.stringify(file) })
+    assert.equal(r.status, 200)
+    const ids = (await admin('/api/sounds')).data.sounds.map((x) => x.id)
+    assert.ok(ids.includes('pluie2'))
+    assert.ok(!ids.includes('piege'))
+  })
 })
 
 describe('copie des sauvegardes sur WebDAV', () => {
@@ -348,7 +367,7 @@ describe('export et sauvegardes', () => {
   test('copie de sécurité du compte avant une suppression', async () => {
     const r = await admin('/api/me/safety-copy', { method: 'POST', body: {} })
     assert.equal(r.status, 200)
-    assert.match(r.data.file, /^backups\/comptes\/camille-.*\.lookout$/)
+    assert.match(r.data.file, /^backups\/comptes\/camille\/camille-.*\.lookout$/)
     const file = JSON.parse(gunzipSync(readFileSync(path.join(dataDir, r.data.file))).toString('utf8'))
     assert.equal(file.library.projects[0].name, 'Roman')
   })

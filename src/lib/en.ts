@@ -525,6 +525,7 @@ export const EN: Record<string, string> = {
   "Partagé par {name}": "Shared by {name}",
   "Lecture seule : {name} t'a partagé ce projet pour que tu le lises.": "Read only: {name} shared this project with you so you can read it.",
   "Envoi impossible pour l'instant, on réessaie à la prochaine frappe.": "Can't send right now, we'll retry on your next keystroke.",
+  "Ta dernière frappe n'a pas été gardée : quelqu'un d'autre écrivait déjà dans ce chapitre.": "Your last keystrokes were not kept: someone else was already writing in this chapter.",
   "Tes modifications partent chez {name}.": "Your changes go straight to {name}.",
   "Projet partagé": "Shared project",
   "Partagés avec moi": "Shared with me",

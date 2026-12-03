@@ -2,17 +2,41 @@
 
 All notable changes to Lookout. / Les changements de Lookout.
 
-## Unreleased / À venir
+## 1.3.1
 
 ### English
 
 **New**
 - **Demo mode for test instances** (`LOOKOUT_DEMO=1`, `:edge` image only): no login needed, every visitor is logged in to the first admin account (created if missing), and a "Beta · demo mode" badge stays visible. The `:latest` image ignores the variable.
 
+**Fixed**
+- A collaborator could overwrite the owner's text with a stale draft when both started writing in the same chapter (#7).
+- With two devices or tabs open, syncing could undo a project rename, archiving, goal, brief or chapter order made on the other one (#8).
+- A chapter renamed from the sidebar could get its old title back (#9).
+- A deleted idea could come back from another device (#10).
+- One account's safety copies could delete another account's when one login starts with the other (`lea` / `lea-m`). Copies now live in one folder per account (#11).
+- Keystrokes typed while a sync conflict was being resolved could be lost (#12).
+- Importing an account now applies the same rules to sounds as uploading them (audio only, size and quota); files are served with `nosniff` (#13).
+- Versions saved offline by one account are no longer sent to the next account logging in on the same browser (#14).
+- Logging out right after typing no longer loses the last words: they are sent first (#15).
+- Sync no longer gets stuck on "Saving…" after restoring a backup older than the account's first save (#16).
+
 ### Français
 
 **Nouveautés**
 - **Mode démo pour les instances de test** (`LOOKOUT_DEMO=1`, image `:edge` seulement) : plus besoin de se connecter, tout visiteur arrive sur le premier compte admin (créé s'il n'existe pas), avec un badge « Bêta · mode démo » toujours visible. L'image `:latest` ignore la variable.
+
+**Corrections**
+- Un collaborateur pouvait écraser le texte de l'auteur avec un brouillon périmé quand les deux se mettaient à écrire dans le même chapitre (#7).
+- Avec deux appareils ou onglets ouverts, la synchro pouvait annuler un renommage de projet, un archivage, un objectif, un énoncé ou l'ordre des chapitres fait sur l'autre (#8).
+- Un chapitre renommé depuis la colonne de gauche pouvait reprendre son ancien titre (#9).
+- Une idée supprimée pouvait revenir depuis un autre appareil (#10).
+- Les copies de sécurité d'un compte pouvaient effacer celles d'un autre quand un identifiant commence comme l'autre (`lea` / `lea-m`). Chaque compte a maintenant son dossier (#11).
+- Des frappes tapées pendant un conflit de synchro pouvaient être perdues (#12).
+- L'import d'un compte applique aux sons les mêmes règles que l'envoi (audio seulement, taille, place du compte) ; les fichiers sont servis avec `nosniff` (#13).
+- Les versions gardées hors ligne par un compte ne partent plus sur le compte suivant du même navigateur (#14).
+- Se déconnecter juste après avoir tapé ne perd plus les derniers mots : ils sont envoyés d'abord (#15).
+- La synchro ne reste plus bloquée sur « Enregistrement… » après la restauration d'une sauvegarde plus ancienne que le premier enregistrement du compte (#16).
 
 ## 1.3.0
 

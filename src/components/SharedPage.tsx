@@ -11,6 +11,7 @@ import { makeNameFinder } from '../lib/universe'
 import { countWords } from '../lib/text'
 import type { Entry, EntryType, FocusMode } from '../types'
 import { errorText } from './AuthScreens'
+import { ApiError } from '../lib/api'
 import { locale, t } from '../lib/i18n'
 
 type Props = { ownerId: number; projectId: string; focus: FocusMode; typewriter: boolean; onTyping: () => void }
@@ -20,7 +21,7 @@ export function SharedPage({ ownerId, projectId, focus, typewriter, onTyping }: 
   const [error, setError] = useState('')
   const [chapterId, setChapterId] = useState('')
   const [draft, setDraft] = useState<string | null>(null) // ce que je tape, pas encore envoyé
-  const [state, setState] = useState<'saved' | 'pending' | 'error'>('saved')
+  const [state, setState] = useState<'saved' | 'pending' | 'error' | 'refused'>('saved')
   const draftRef = useRef(draft)
   draftRef.current = draft
 
@@ -62,11 +63,20 @@ export function SharedPage({ ownerId, projectId, focus, typewriter, onTyping }: 
           setDraft(null)
           setState('saved')
         }
-      } catch {
-        setState('error')
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 423 || e.status === 403)) {
+          // Refusé : quelqu'un d'autre écrit (ou je n'ai plus le droit). Mon
+          // brouillon part d'un texte périmé : on le jette et on recharge, sinon
+          // il écraserait plus tard ce que l'autre a écrit entre-temps.
+          setDraft(null)
+          setState('refused')
+          void load()
+        } else setState('error')
       }
     }, 1500)
     return () => clearTimeout(id)
+    // load ne dépend que d'ownerId et projectId, déjà listés
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, chapter, ownerId, projectId])
 
   // Les noms des fiches de l'auteur sont reconnus dans le texte.
@@ -102,7 +112,7 @@ export function SharedPage({ ownerId, projectId, focus, typewriter, onTyping }: 
             ? t('Lecture seule : {name} t\'a partagé ce projet pour que tu le lises.', { name: data.ownerName })
             : holder
               ? t('{name} écrit dans ce chapitre en ce moment : il est en lecture seule pour toi.', { name: holder })
-              : state === 'pending' ? t('Enregistrement…') : state === 'error' ? t('Envoi impossible pour l\'instant, on réessaie à la prochaine frappe.') : t('Tes modifications partent chez {name}.', { name: data.ownerName })}
+              : state === 'pending' ? t('Enregistrement…') : state === 'refused' ? t('Ta dernière frappe n\'a pas été gardée : quelqu\'un d\'autre écrivait déjà dans ce chapitre.') : state === 'error' ? t('Envoi impossible pour l\'instant, on réessaie à la prochaine frappe.') : t('Tes modifications partent chez {name}.', { name: data.ownerName })}
         </p>
         {chapter && (
           <Editor

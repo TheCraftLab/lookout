@@ -50,6 +50,10 @@ export type Project = {
   history: Record<string, number> // nombre de mots du projet, jour par jour
   archived: boolean // rangé dans « Projets archivés » : gardé, mais hors de la liste
   exercise?: Exercise // présent seulement si ce projet est un exercice
+  // Date de la dernière modification du projet lui-même (nom, objectif,
+  // archivage, énoncé, ordre des chapitres, univers), pas de son texte.
+  // Sert à départager deux appareils. Absente dans les anciennes données.
+  metaUpdatedAt?: number
 }
 
 // ---------- L'univers fictif ----------

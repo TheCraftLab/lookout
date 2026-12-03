@@ -52,9 +52,16 @@ export function useSync({ lib, replace, revision: startRevision, serverJson, onL
         if (r.ok) markSynced(r.revision, json)
         else if (r.server.library) {
           // Conflit : on fusionne, et la fusion repartira au prochain passage.
+          // libRef (et non lib) : ce qui a été tapé pendant l'envoi n'est pas perdu.
           revision.current = r.server.revision
           lastSent.current = JSON.stringify(r.server.library)
-          replace(merge(lib, r.server.library))
+          replace(merge(libRef.current, r.server.library))
+        } else {
+          // Le serveur n'a plus rien pour ce compte (restauration d'une
+          // sauvegarde plus ancienne) : on renvoie tout depuis sa révision.
+          revision.current = r.server.revision
+          lastSent.current = ''
+          setRetry((n) => n + 1)
         }
       } catch (e) {
         fail(e)
@@ -98,5 +105,22 @@ export function useSync({ lib, replace, revision: startRevision, serverJson, onL
     return () => clearInterval(id)
   }, [status, pullNow])
 
-  return { status, syncedAt, pullNow }
+  // Envoie tout de suite ce qui n'est pas encore sur le serveur (avant de se
+  // déconnecter, par exemple). Renvoie true si tout y est.
+  const pushNow = useCallback(async (): Promise<boolean> => {
+    const lib = libRef.current
+    const json = JSON.stringify(lib)
+    if (json === lastSent.current) return true
+    try {
+      const r = await push(lib, revision.current)
+      if (!r.ok) return false // conflit : la fusion se fera au prochain passage
+      markSynced(r.revision, json)
+      return JSON.stringify(libRef.current) === json
+    } catch {
+      return false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return { status, syncedAt, pullNow, pushNow }
 }
