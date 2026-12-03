@@ -1,0 +1,54 @@
+# Dependabot : propose tout seul une PR quand une dépendance a une nouvelle
+# version ou une faille connue (#28). Les tests (CI) passent sur chaque PR
+# avant qu'on fusionne, comme pour le reste.
+# Dependabot opens PRs for dependency updates and security fixes; CI runs on each.
+version: 2
+updates:
+  # L'appli (navigateur) / The web app
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Paris
+    groups:
+      app-minor-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    labels: ["correctif / fix", "dependencies"]
+
+  # Le serveur / The server
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Paris
+    groups:
+      server-minor-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    labels: ["correctif / fix", "dependencies"]
+
+  # L'image Docker de base (node:22-slim) / The Docker base image
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Paris
+    ignore:
+      # On reste sur Node 22 (LTS) : changer de version majeure se décide à la main.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+    labels: ["correctif / fix", "dependencies"]
+
+  # Les actions GitHub des workflows / GitHub Actions used by the workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: ["correctif / fix", "dependencies"]

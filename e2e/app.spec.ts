@@ -463,3 +463,19 @@ test("exercice d'écriture : l'énoncé reste au-dessus du texte", async ({ page
   // Et c'est bien enregistré sur le serveur
   await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).toContain('"premise":"Quelqu\'un descend un escalier qui ne finit pas."')
 })
+
+test('#32 : un onglet qui revient au premier plan se met à jour sans F5', async ({ page, browser }) => {
+  await login(page)
+  // Un second appareil écrit une phrase
+  const other = await (await browser.newContext()).newPage()
+  await login(other)
+  await other.locator('textarea').click()
+  await other.keyboard.press('Control+End')
+  await other.keyboard.type(' La brume monta du lac.')
+  await expect.poll(() => serverLibrary(other), { timeout: 10_000 }).toContain('La brume monta du lac.')
+  // Le premier onglet ne l'a pas encore…
+  await expect(page.locator('textarea')).not.toHaveValue(/La brume monta du lac\./)
+  // …jusqu'à ce qu'il revienne au premier plan
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.locator('textarea')).toHaveValue(/La brume monta du lac\./, { timeout: 5_000 })
+})
