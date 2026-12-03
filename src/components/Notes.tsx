@@ -69,7 +69,7 @@ export function MarginNotes({ placed, sheetRef, content, activeId, onPick }: Mar
             style={{ top: tops[note.id] ?? 0, visibility: tops[note.id] === undefined ? 'hidden' : 'visible' }}
             onClick={() => onPick(note.id)}
           >
-            <b>{noteLabel(note.kind)}</b>
+            <b>{note.by ?? noteLabel(note.kind)}</b>
             <span>{note.text || t('Clique pour écrire la note')}</span>
           </button>
         ) : null,

@@ -703,13 +703,14 @@ a.chip.primary { color: var(--on-accent); }
 .projActions { display: flex; gap: 6px; margin: 6px 8px 0; }
 .projActions button { font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); cursor: pointer; }
 .sharedIcon { color: var(--blue); font-size: 12px; margin-left: 4px; }
-.sharedPage { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 0; }
+.sharedPage { display: grid; grid-template-columns: 240px minmax(0, 1fr) 300px; min-height: 0; }
 .sharedChapters { border-right: 1px solid var(--line); background: var(--side); overflow: auto; padding: 18px 12px; }
 .sharedMain { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
 .sharedBar { margin: 0; padding: 8px 18px; font-size: 13px; color: var(--ui); border-bottom: 1px solid var(--line-soft); }
 .sharedBar.ro { background: var(--warn-bg); color: var(--ink-2); }
 @media (max-width: 760px) {
-  .sharedPage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .sharedPage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .sharedPage .drawer.comments { border-left: 0; border-top: 1px solid var(--line); max-height: 45vh; }
   .sharedChapters { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--line); }
 }
 .linkBtn { border: 0; background: none; padding: 0; font: inherit; color: var(--blue); cursor: pointer; }
@@ -807,3 +808,17 @@ a.chip.primary { color: var(--on-accent); }
 .stDot.st-relire { background: var(--amber); }
 .stDot.st-fini { background: var(--green); }
 .chapActions .stSelect { font-size: 12px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--ink); }
+
+/* Commentaires des relecteurs (#21) */
+.hl.k-commentaire { background: color-mix(in srgb, var(--blue) 16%, transparent); }
+.k-commentaire.mNote, .k-commentaire.noteCard { border-left-color: var(--blue); }
+.cmtThread .cmt { border-top: 1px solid var(--line-soft); padding-top: 6px; }
+.cmtThread .cmt:first-of-type { border-top: 0; padding-top: 0; }
+.cmtHead { font-size: 12.5px; color: var(--ink-2); }
+.cmt p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cmtThread.resolved { opacity: .7; }
+.drawer.comments .noteBottom { flex-wrap: wrap; gap: 6px; }
+.drawer.comments .sec.linkBtn { text-align: left; margin-top: 8px; }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .sharedPage { grid-template-columns: 200px minmax(0, 1fr) 260px; }
+}

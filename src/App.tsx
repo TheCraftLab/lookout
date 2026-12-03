@@ -25,7 +25,10 @@ import { EMPTY_SEARCH, SearchPanel, type SearchState } from './components/Search
 import { PlanPage } from './components/PlanPage'
 import { TimelinePage } from './components/TimelinePage'
 import { findAll, makeSearchRegex } from './lib/search'
-import { MarginNotes, NotesPanel, placeNotes } from './components/Notes'
+import { MarginNotes, NotesPanel, placeNotes, type PlacedNote } from './components/Notes'
+import { CommentsPanel } from './components/Comments'
+import { useComments } from './hooks/useComments'
+import { locateQuote, threadsOf } from './lib/comments'
 import { ProofPanel } from './components/ProofPanel'
 import { IdeasOverlay } from './components/IdeasOverlay'
 import { proofread } from './lib/proofread'
@@ -52,7 +55,7 @@ const SNAPSHOT_EVERY_MS = 5 * 60 * 1000 // une version automatique toutes les 5 
 // Les grands écrans de l'appli
 export type View = 'write' | 'plan' | 'univers' | 'frise' | 'compte' | 'partage'
 // Le panneau à droite du texte
-type Side = 'fiches' | 'chercher' | 'notes' | 'relecture' | null
+type Side = 'fiches' | 'chercher' | 'notes' | 'relecture' | 'commentaires' | null
 
 type AppProps = {
   user: User
@@ -191,6 +194,21 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   const [ideasOpen, setIdeasOpen] = useState(false)
   const proofMode = view === 'write' && side === 'relecture'
   const placedNotes = useMemo(() => placeNotes(api.chapter.content, api.chapter.notes), [api.chapter.content, api.chapter.notes])
+  // Commentaires des relecteurs sur mon projet (#21) : dans la marge, comme des notes.
+  const { comments, reload: reloadComments } = useComments({ ownerId: user.id, projectId: api.project.id })
+  const threads = useMemo(() => threadsOf(comments, api.chapter.id), [comments, api.chapter.id])
+  const [activeComment, setActiveComment] = useState<number | null>(null)
+  const placedComments = useMemo<PlacedNote[]>(
+    () =>
+      threads
+        .filter((th) => !th.root.resolved)
+        .map(({ root, replies }) => ({
+          note: { id: `c${root.id}`, quote: root.quote, text: replies.length ? `${root.text} (+${replies.length})` : root.text, kind: 'commentaire' as const, pos: root.pos, createdAt: root.createdAt, by: root.authorName },
+          range: locateQuote(api.chapter.content, root.quote, root.pos),
+        })),
+    [threads, api.chapter.content],
+  )
+  const marginItems = useMemo(() => [...placedNotes, ...placedComments], [placedNotes, placedComments])
   const proofIssues = useMemo(() => (proofMode ? proofread(api.chapter.content) : []), [proofMode, api.chapter.content])
   const mentions = useMemo<Mention[]>(
     () =>
@@ -219,11 +237,19 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
     setActiveNote(id)
     setSide('notes')
   }
+  const pickComment = (id: number) => {
+    setActiveComment(id)
+    setActiveNote(`c${id}`)
+    setSide('commentaires')
+    const p = placedComments.find((x) => x.note.id === `c${id}`)
+    if (p?.range) setSelectRequest({ ...p.range, chapterId: api.chapter.id, key: Date.now() })
+  }
   const createNoteRef = useRef(createNote)
   createNoteRef.current = createNote
 
   // Clic sur une note : on sélectionne son passage dans le texte.
   const pickNote = (id: string) => {
+    if (/^c\d+$/.test(id)) return pickComment(Number(id.slice(1)))
     setActiveNote(id)
     setSide('notes')
     const p = placedNotes.find((x) => x.note.id === id)
@@ -236,10 +262,10 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
     () => [
       ...nameMatches.map((m) => ({ start: m.start, end: m.end, cls: 'nm' })),
       ...findAll(api.chapter.content, searchRe).map((h) => ({ ...h, cls: 'found' })),
-      ...placedNotes.filter((p) => p.range).map((p) => ({ ...p.range!, cls: `hl k-${p.note.kind}`, tag: `n-${p.note.id}` })),
+      ...marginItems.filter((p) => p.range).map((p) => ({ ...p.range!, cls: `hl k-${p.note.kind}`, tag: `n-${p.note.id}` })),
       ...proofIssues.map((i) => ({ start: i.start, end: i.end, cls: `pr-${i.kind}` })),
     ],
-    [nameMatches, searchRe, api.chapter.content, placedNotes, proofIssues],
+    [nameMatches, searchRe, api.chapter.content, marginItems, proofIssues],
   )
 
   // Aperçu d'une fiche au survol d'un nom reconnu (fonction en test, #20).
@@ -533,6 +559,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
               items={[
                 { label: t('Idées'), keys: 'Ctrl K', onClick: () => setIdeasOpen(true) },
                 { label: t('Versions du chapitre'), onClick: () => toggle('versions') },
+                ...(comments.length ? [{ label: t('Commentaires des relecteurs'), onClick: () => setSide((s) => (s === 'commentaires' ? null : 'commentaires')) }] : []),
                 { label: t('Importer…'), onClick: () => toggle('import') },
                 { label: t('Exporter…'), onClick: () => toggle('export') },
                 'sep',
@@ -619,8 +646,23 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
               }}
             >
               {previewEntry && hovered && <EntryPreview entry={previewEntry} x={hovered.x} y={hovered.y} />}
-              <MarginNotes placed={placedNotes} sheetRef={sheetRef} content={api.chapter.content} activeId={activeNote} onPick={pickNote} />
+              <MarginNotes placed={marginItems} sheetRef={sheetRef} content={api.chapter.content} activeId={activeNote} onPick={pickNote} />
             </Editor>
+            {side === 'commentaires' && (
+              <CommentsPanel
+                ownerId={user.id}
+                projectId={api.project.id}
+                chapterId={api.chapter.id}
+                meId={user.id}
+                isOwner
+                threads={threads}
+                activeId={activeComment}
+                selection={hasSelection ? { quote: api.chapter.content.slice(selection.current.start, selection.current.end).slice(0, 500), pos: selection.current.start } : null}
+                onPick={pickComment}
+                onChanged={() => void reloadComments()}
+                onClose={() => setSide(null)}
+              />
+            )}
             {side === 'notes' && (
               <NotesPanel
                 api={api}
@@ -694,6 +736,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
             key={openShared}
             ownerId={Number(openShared.split('/')[0])}
             projectId={openShared.slice(openShared.indexOf('/') + 1)}
+            meId={user.id}
             focus={settings.focus}
             typewriter={settings.typewriter}
             onTyping={() => { enterZen(); setPanel(null) }}

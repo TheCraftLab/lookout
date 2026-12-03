@@ -17,6 +17,8 @@ All notable changes to Lookout. / Les changements de Lookout.
 - Chapter status in the left column: a small coloured dot (idea, draft, to review, done), and a menu to change it on the open chapter (#23).
 - EPUB export, to reread on a phone or an e-reader: each chapter is an entry in the table of contents (#24).
 
+- Reviewer comments: whoever a project is shared with (even read-only) can select a passage and leave a comment. The author sees it in the margin and in "⋯ > Reviewer comments", replies, and marks it as resolved. Comments never change the text (#21).
+
 **Project**
 - Dependabot and CodeQL watch dependencies and code security (#28). Release notes are prepared from this changelog (#31).
 
@@ -40,6 +42,8 @@ All notable changes to Lookout. / Les changements de Lookout.
 - Comparer deux versions d'un chapitre : dans l'historique des versions, « Comparer » montre ce qui a été ajouté et retiré, mot à mot, entre une version et maintenant (ou entre deux versions) (#22).
 - Statut des chapitres dans la colonne de gauche : une petite pastille de couleur (idée, brouillon, à relire, fini), et un menu pour le changer sur le chapitre ouvert (#23).
 - Export EPUB, pour se relire sur téléphone ou liseuse : chaque chapitre est une entrée de la table des matières (#24).
+
+- Commentaires du relecteur : la personne avec qui un projet est partagé (même en lecture seule) sélectionne un passage et laisse un commentaire. L'auteur le voit dans la marge et dans « ⋯ > Commentaires des relecteurs », répond et le marque comme réglé. Les commentaires ne touchent jamais au texte (#21).
 
 **Projet**
 - Dependabot et CodeQL surveillent les dépendances et la sécurité du code (#28). Les notes de release sont préparées depuis ce changelog (#31).

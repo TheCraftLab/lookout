@@ -5,7 +5,7 @@ export type ChapterStatus = 'idee' | 'brouillon' | 'relire' | 'fini'
 
 // Une note en marge. Elle est accrochée à un passage par son texte
 // (« quote ») : si tu modifies le passage, la note reste dans la liste.
-export type NoteKind = 'verifier' | 'incoherence' | 'idee' | 'note'
+export type NoteKind = 'verifier' | 'incoherence' | 'idee' | 'note' | 'commentaire' // commentaire : d'un relecteur (#21), jamais enregistré comme note
 export type MarginNote = {
   id: string
   quote: string
@@ -13,6 +13,7 @@ export type MarginNote = {
   kind: NoteKind
   pos: number // où était le passage à la création (pour choisir s'il apparaît plusieurs fois)
   createdAt: number
+  by?: string // commentaire d'un relecteur : son nom (#21)
 }
 
 export type Chapter = {

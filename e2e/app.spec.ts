@@ -417,6 +417,56 @@ test('#7 : une frappe refusée ne remplace pas le texte de l\'auteur', async ({ 
   expect(lib).not.toContain('Frappe périmée de Léa')
 })
 
+// Sélectionne un passage d'un textarea (comme à la souris).
+const selectText = async (page: Page, selector: string, passage: string) => {
+  await page.locator(selector).evaluate((el: HTMLTextAreaElement, p) => {
+    el.focus()
+    const i = el.value.indexOf(p)
+    el.setSelectionRange(i, i + p.length)
+  }, passage)
+  await page.keyboard.press('Shift+ArrowLeft')
+  await page.keyboard.press('Shift+ArrowRight')
+}
+
+test('#21 : le relecteur commente un passage, l\'auteur répond et règle', async ({ page, browser }) => {
+  // Léa relit le projet partagé et commente un passage.
+  const lea = await (await browser.newContext()).newPage()
+  await login(lea, 'lea', 'motdepassedelea')
+  if (await lea.locator('.tourCard').isVisible()) await lea.click('.tourCard >> text=Passer')
+  const [share] = (await (await lea.request.get('/api/shared')).json()).shared
+  await lea.getByRole('button', { name: `${share.name} Camille` }).click()
+  const panel = lea.locator('.sharedPage .comments')
+  await expect(panel.getByRole('button', { name: '+ Commenter la sélection' })).toBeDisabled()
+  await selectText(lea, '.sharedPage textarea', 'Camille reprend la main.')
+  await panel.getByRole('button', { name: '+ Commenter la sélection' }).click()
+  await panel.getByLabel('Ton commentaire').fill('Un peu abrupt, non ?')
+  await panel.getByRole('button', { name: 'Envoyer' }).click()
+  await expect(panel.locator('.cmtThread')).toContainText('Un peu abrupt, non ?')
+  await expect(panel.locator('.cmtThread')).toContainText('Camille reprend la main.')
+  // Le commentaire ne touche pas au texte.
+  expect(await serverLibrary(page)).not.toContain('Un peu abrupt')
+
+  // Camille le voit dans sa marge, ouvre le fil, répond et le règle.
+  await login(page)
+  await expect(page.locator('.marginNotes')).toContainText('Léa', { timeout: 10_000 })
+  await openMore(page)
+  await page.getByRole('menuitem', { name: 'Commentaires des relecteurs' }).click()
+  const mine = page.locator('aside.comments')
+  await expect(mine.locator('.cmtThread')).toContainText('Un peu abrupt, non ?')
+  await mine.getByLabel('Répondre').fill('Voulu : on change de point de vue.')
+  await mine.getByRole('button', { name: 'Répondre', exact: true }).click()
+  await expect(mine.locator('.cmtThread')).toContainText('Voulu : on change de point de vue.')
+  await mine.getByRole('button', { name: 'Marquer comme réglé' }).click()
+  await expect(mine.locator('.cmtThread')).toHaveCount(0)
+  await expect(mine).toContainText('Réglés (1)')
+
+  // Léa voit la réponse et le fil réglé.
+  await lea.reload()
+  await lea.getByRole('button', { name: `${share.name} Camille` }).click()
+  await lea.locator('.sharedPage .comments').getByRole('button', { name: /Réglés \(1\)/ }).click()
+  await expect(lea.locator('.sharedPage .comments .cmtThread')).toContainText('Voulu : on change de point de vue.')
+})
+
 test('palette de commandes : renommer le projet sans chercher où', async ({ page }) => {
   await login(page)
   await page.locator('textarea').click()

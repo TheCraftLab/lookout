@@ -753,4 +753,18 @@ export const EN: Record<string, string> = {
   '+{n} mots': '+{n} words',
   '−{n} mots': '−{n} words',
   'Différences': 'Differences',
+  // Lot 4 : commentaires du relecteur (#21)
+  'Commentaires': 'Comments',
+  'Commentaires des relecteurs': 'Reviewer comments',
+  'Compte supprimé': 'Deleted account',
+  'Répondre…': 'Reply…',
+  'Répondre': 'Reply',
+  'Marquer comme réglé': 'Mark as resolved',
+  'Supprimer le commentaire': 'Delete comment',
+  'Ton commentaire': 'Your comment',
+  'Envoyer': 'Send',
+  '+ Commenter la sélection': '+ Comment on selection',
+  'Sélectionne un passage du texte, puis clique ici.': 'Select a passage of the text, then click here.',
+  'Aucun commentaire dans ce chapitre.': 'No comments in this chapter.',
+  'Réglés ({n})': 'Resolved ({n})',
 }
