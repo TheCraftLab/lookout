@@ -18,9 +18,10 @@ type Props = {
   onImported: () => void // des projets ont été ajoutés : on recharge les textes
   notify: (msg: string) => void
   onUpdate?: (u: UpdateState) => void // l'état « nouvelle version » a changé : la colonne de gauche suit
+  onSwitch?: (userId: number) => void // bêta (mode démo) : passer sur un autre compte sans mot de passe
 }
 
-export function AccountPages({ user, page, onPage, onUserChange, onImported, notify, onUpdate }: Props) {
+export function AccountPages({ user, page, onPage, onUserChange, onImported, notify, onUpdate, onSwitch }: Props) {
   const admin = user.role === 'admin'
   const links: [AccountView, string][] = [
     ['compte', t('Mon compte')],
@@ -36,7 +37,7 @@ export function AccountPages({ user, page, onPage, onUserChange, onImported, not
       <div className="acctMain">
         {page === 'compte' && <MyAccount user={user} onUserChange={onUserChange} onImported={onImported} notify={notify} />}
         {admin && page === 'etat' && <ServerStatus onPage={onPage} notify={notify} onUpdate={onUpdate} />}
-        {admin && page === 'comptes' && <Users me={user} notify={notify} />}
+        {admin && page === 'comptes' && <Users me={user} notify={notify} onSwitch={onSwitch} />}
         {admin && page === 'sauvegardes' && <Backups notify={notify} />}
         {admin && page === 'installation' && <InstallSettings notify={notify} />}
       </div>
@@ -294,7 +295,7 @@ function MyAccount({ user, onUserChange, onImported, notify }: Omit<Props, 'page
 
 type AdminUser = User & { words: number }
 
-function Users({ me, notify }: { me: User; notify: (m: string) => void }) {
+function Users({ me, notify, onSwitch }: { me: User; notify: (m: string) => void; onSwitch?: (userId: number) => void }) {
   const [users, setUsers] = useState<AdminUser[]>([])
   const [version, setVersion] = useState('')
   const [name, setName] = useState('')
@@ -361,6 +362,11 @@ function Users({ me, notify }: { me: User; notify: (m: string) => void }) {
                 <td>
                   {u.id !== me.id && (
                     <div className="btnRow">
+                      {onSwitch && (
+                        <button className="chip primary" onClick={() => onSwitch(u.id)} title={t('Bêta seulement : sans mot de passe')}>
+                          {t('Passer sur ce compte')}
+                        </button>
+                      )}
                       <button
                         className="chip"
                         onClick={() =>
