@@ -503,6 +503,7 @@ test("#29 #30 : état du serveur et nouvelle version pour l'admin", async ({ pag
   // Coupée, la vérification ne signale plus rien.
   await page.click('[role=switch][aria-label="Chercher une nouvelle version chaque jour"]')
   await expect(page.locator('.updateCard .notice')).toHaveCount(0)
+  await expect(page.locator('.sideVersion .newVersion')).toHaveCount(0) // la colonne suit tout de suite
   await page.reload()
   await expect(page.locator('.sideVersion')).toBeVisible()
   await expect(page.locator('.sideVersion .newVersion')).toHaveCount(0)

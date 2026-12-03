@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLibrary } from './hooks/useLibrary'
 import { useZen } from './hooks/useZen'
 import { useSync, type SyncStatus } from './hooks/useSync'
-import { AccountPages, type AccountView } from './components/AccountPages'
+import { AccountPages, type AccountView, type UpdateState } from './components/AccountPages'
 import { api as api_, type User } from './lib/api'
 import { forgetCache } from './lib/storage'
 import type { Boot } from './Root'
@@ -117,10 +117,11 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
   }, [])
   // Admin : une nouvelle version publiée ? (#30) Petit lien en bas de la colonne.
   const [newVersion, setNewVersion] = useState('')
+  const syncNewVersion = useCallback((u: UpdateState) => setNewVersion(u.newer ? u.latest ?? '' : ''), [])
   useEffect(() => {
     if (user.role !== 'admin') return
-    void api_<{ newer: boolean; latest: string | null }>('/api/admin/update').then((u) => setNewVersion(u.newer ? u.latest ?? '' : ''), () => {})
-  }, [user.role])
+    void api_<UpdateState>('/api/admin/update').then((u) => syncNewVersion(u), () => {})
+  }, [user.role, syncNewVersion])
   const [newsClosed, setNewsClosed] = useState(false)
   const showNews = !tourOpen && !newsClosed && version !== '' && user.seenVersion !== version && hasNews(version)
   const closeNews = () => {
@@ -685,6 +686,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
             onUserChange={onUserChange}
             onImported={() => void sync.pullNow()}
             notify={notify}
+            onUpdate={syncNewVersion}
           />
         )}
         {view === 'partage' && openShared && (

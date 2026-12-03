@@ -17,9 +17,10 @@ type Props = {
   onUserChange: (u: User) => void
   onImported: () => void // des projets ont été ajoutés : on recharge les textes
   notify: (msg: string) => void
+  onUpdate?: (u: UpdateState) => void // l'état « nouvelle version » a changé : la colonne de gauche suit
 }
 
-export function AccountPages({ user, page, onPage, onUserChange, onImported, notify }: Props) {
+export function AccountPages({ user, page, onPage, onUserChange, onImported, notify, onUpdate }: Props) {
   const admin = user.role === 'admin'
   const links: [AccountView, string][] = [
     ['compte', t('Mon compte')],
@@ -34,7 +35,7 @@ export function AccountPages({ user, page, onPage, onUserChange, onImported, not
       </nav>
       <div className="acctMain">
         {page === 'compte' && <MyAccount user={user} onUserChange={onUserChange} onImported={onImported} notify={notify} />}
-        {admin && page === 'etat' && <ServerStatus onPage={onPage} notify={notify} />}
+        {admin && page === 'etat' && <ServerStatus onPage={onPage} notify={notify} onUpdate={onUpdate} />}
         {admin && page === 'comptes' && <Users me={user} notify={notify} />}
         {admin && page === 'sauvegardes' && <Backups notify={notify} />}
         {admin && page === 'installation' && <InstallSettings notify={notify} />}
@@ -110,15 +111,18 @@ function describeCheck(c: Check, onPage: (p: AccountView) => void): { title: str
 
 const LEVEL_LABEL: Record<Level, string> = { ok: 'OK', warn: 'À regarder', bad: 'À régler' }
 
-function ServerStatus({ onPage, notify }: { onPage: (p: AccountView) => void; notify: (m: string) => void }) {
+function ServerStatus({ onPage, notify, onUpdate }: { onPage: (p: AccountView) => void; notify: (m: string) => void; onUpdate?: (u: UpdateState) => void }) {
   const [s, setS] = useState<Status | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    api<Status>('/api/admin/status').then(setS, () => notify(t('Le serveur ne répond pas.')))
-  }, [notify])
+    api<Status>('/api/admin/status').then((st) => { setS(st); onUpdate?.(st.update) }, () => notify(t('Le serveur ne répond pas.')))
+  }, [notify, onUpdate])
   if (!s) return <p className="small">{t('Chargement…')}</p>
   const u = s.update
-  const setUpdate = (update: UpdateState) => setS({ ...s, update })
+  const setUpdate = (update: UpdateState) => {
+    setS({ ...s, update })
+    onUpdate?.(update)
+  }
   const checkNow = async () => {
     setBusy(true)
     try {
