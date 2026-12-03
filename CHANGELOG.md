@@ -9,6 +9,9 @@ All notable changes to Lookout. / Les changements de Lookout.
 - Entry preview on hover: hover a name from your world in the text to see a small card with its type, picture and first fields. Ctrl+click still opens the full entry (#20).
 - New Universe page: a calmer layout. On the left, the universe menu, the card types and the cards. On the right, the card reads like text (click to edit), empty fields become "+ Role", "+ Appearance" buttons, nicknames are small labels, and the delete action moves to a "⋯" menu. On phones, the list and the card are two screens.
 
+**Changed**
+- Yes/no settings (typewriter, features in testing) are now on/off switches.
+
 **Fixed**
 - On phones, the "Replace everywhere" box after renaming an entry scrolls into view.
 - Link examples now match the two cards: an object "belongs to" someone, it is not their "former colleague".
@@ -17,6 +20,9 @@ All notable changes to Lookout. / Les changements de Lookout.
 **En test** (bêta seulement, Réglages > Fonctions en test)
 - Aperçu des fiches au survol : survole un nom de ton univers dans le texte pour voir une petite carte avec son type, son image et ses premiers champs. Ctrl+clic ouvre toujours la fiche complète (#20).
 - Nouvelle page Univers, plus calme. À gauche, le menu de l'univers, les types de fiches et les fiches. À droite, la fiche se lit comme un texte (clic pour modifier), les champs vides deviennent des boutons « + Rôle », « + Apparence », les surnoms sont de petites étiquettes et la suppression passe dans un menu « ⋯ ». Sur téléphone, la liste et la fiche sont deux écrans.
+
+**Changé**
+- Les réglages oui / non (machine à écrire, fonctions en test) sont maintenant des interrupteurs.
 
 **Corrigé**
 - Sur téléphone, l'encadré « Remplacer partout » après le renommage d'une fiche défile à la vue.

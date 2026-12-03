@@ -28,6 +28,15 @@ function Choice<T extends string | number>({ options, value, onChange }: { optio
   )
 }
 
+// Un interrupteur marche / arrêt, pour les réglages qui ne sont que oui ou non.
+function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button role="switch" aria-checked={on} aria-label={label} className={`toggle${on ? ' on' : ''}`} onClick={() => onChange(!on)}>
+      <span className="knob" />
+    </button>
+  )
+}
+
 export function ExportPanel({ api }: { api: LibraryApi }) {
   const [scope, setScope] = useState<ExportScope>('project')
   const [format, setFormat] = useState<ExportFormat>('docx')
@@ -326,7 +335,7 @@ export function SettingsPanel({ api }: { api: LibraryApi }) {
       </div>
       <div className="row">
         <span>{t('Machine à écrire')}</span>
-        <Choice options={[['on', t('Activé')], ['off', t('Désactivé')]]} value={s.typewriter ? 'on' : 'off'} onChange={(v) => api.setSettings({ typewriter: v === 'on' })} />
+        <Toggle on={s.typewriter} label={t('Machine à écrire')} onChange={(v) => api.setSettings({ typewriter: v })} />
       </div>
       <div className="row">
         <span>{t('Thème')}</span>
@@ -359,7 +368,7 @@ function FlagRow({ flag }: { flag: Flag }) {
   return (
     <div className="row">
       <span title={t(flag.help)}>{t(flag.label)}</span>
-      <Choice options={[['on', t('Activé')], ['off', t('Désactivé')]]} value={on ? 'on' : 'off'} onChange={(v) => setFlag(flag.id, v === 'on')} />
+      <Toggle on={on} label={t(flag.label)} onChange={(v) => setFlag(flag.id, v)} />
     </div>
   )
 }
