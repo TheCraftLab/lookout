@@ -18,6 +18,7 @@ import { EXPORT_FORMAT, countLibraryWords, extractLibrary, mergeImport, readLibr
 import * as media from './media.js'
 import { mailEnabled, registerRecovery, validEmail } from './recovery.js'
 import { registerOffsite } from './offsite.js'
+import { registerStatus } from './status.js'
 import { lockedChapters, registerShares } from './shares.js'
 import { CHANNEL, DEMO, setupDemo } from './demo.js'
 import { backupPath, latestBackup, listBackups, makeBackup, restoreFrom, restoreFromUpload, saveAccountCopy, scheduleBackups } from './backups.js'
@@ -523,6 +524,7 @@ app.get('/api/admin/backups', requireAdmin, (_req, res) => {
 })
 
 registerOffsite(app, latestBackup)
+registerStatus(app, { version: VERSION, commit: COMMIT, channel: CHANNEL })
 registerShares(app)
 
 app.post('/api/admin/backups', requireAdmin, (_req, res) => {

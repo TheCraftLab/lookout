@@ -57,6 +57,7 @@ Pour un nouveau texte, écris-le en français dans `t()`, puis ajoute sa ligne d
 | `media.ts` | Historique des versions et fichiers audio de chaque compte |
 | `backups.ts` | Sauvegardes de nuit, téléchargement, restauration |
 | `offsite.ts` | Copie des sauvegardes sur un stockage WebDAV |
+| `status.ts` | État du serveur pour l'admin et vérification des nouvelles versions (#29, #30) |
 | `recovery.ts` | Mot de passe oublié : e-mail (SMTP) et lien |
 | `reset.ts` | Commande de secours `lookout-reset` |
 | `demo.ts` | Mode démo de la bêta (`LOOKOUT_DEMO`), avec son double verrou |

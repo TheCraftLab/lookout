@@ -141,3 +141,9 @@ export function scheduleBackups() {
   check()
   setInterval(check, 60 * 60 * 1000).unref()
 }
+
+// La dernière sauvegarde automatique (celle de la nuit), pour l'état du serveur.
+export function latestAutoBackup(): { name: string; at: string } | null {
+  const f = listBackupFiles().find((x) => !NAME.exec(x)?.[3])
+  return f ? { name: f, at: statSync(path.join(BACKUP_DIR, f)).mtime.toISOString() } : null
+}
