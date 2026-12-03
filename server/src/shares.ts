@@ -48,7 +48,7 @@ export const modeOf = (ownerId: number, projectId: string, userId: number): Mode
   return row?.mode ?? null
 }
 
-const findProject = (ownerId: number, projectId: string) => {
+export const findProject = (ownerId: number, projectId: string) => {
   const stored = readLibrary(ownerId)
   const lib = stored.library as unknown as Lib | null
   const project = lib?.projects.find((p) => p.id === projectId)

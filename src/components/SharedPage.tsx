@@ -92,6 +92,8 @@ export function SharedPage({ ownerId, projectId, meId, focus, typewriter, onTypi
   const { comments, reload: reloadComments } = useComments({ ownerId, projectId })
   const threads = useMemo(() => threadsOf(comments, chapterId), [comments, chapterId])
   const [sel, setSel] = useState<{ quote: string; pos: number } | null>(null)
+  // Une sélection ne suit pas d'un chapitre à l'autre.
+  useEffect(() => setSel(null), [chapterId])
   const [activeComment, setActiveComment] = useState<number | null>(null)
   const [selectRequest, setSelectRequest] = useState<{ start: number; end: number; key: number } | null>(null)
   const commentRanges = useMemo(

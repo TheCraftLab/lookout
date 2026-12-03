@@ -373,6 +373,17 @@ describe('partage entre comptes', () => {
     assert.equal((await lea(`/api/comments/${adminId}/autre`)).status, 404)
     assert.equal((await lea(`/api/comments/${adminId}/p1`, { method: 'POST', body: { chapterId: 'c1', quote: '', text: 'x' } })).data.error, 'bad_quote')
   })
+  test('#21 : un projet supprimé n\'expose plus ses commentaires', async () => {
+    const cur = (await admin('/api/library')).data
+    const without = { ...cur.library, projects: cur.library.projects.filter((p) => p.id !== 'p1') }
+    const r = await admin('/api/library', { method: 'PUT', body: { baseRevision: cur.revision, library: without } })
+    assert.equal(r.status, 200)
+    assert.equal((await lea(`/api/comments/${adminId}/p1`)).status, 404)
+    // On remet le projet pour la suite.
+    const back = await admin('/api/library', { method: 'PUT', body: { baseRevision: cur.revision + 1, library: cur.library } })
+    assert.equal(back.status, 200)
+    assert.equal((await lea(`/api/comments/${adminId}/p1`)).status, 200)
+  })
   test('après l\'arrêt du partage, Léa ne voit plus rien', async () => {
     assert.equal((await admin('/api/shares')).data.shares[0].mode, 'read')
     await admin(`/api/shares/p1/${leaId}`, { method: 'DELETE' })

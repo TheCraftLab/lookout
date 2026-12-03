@@ -9,7 +9,7 @@
 import type { Express, Response } from 'express'
 import { getDb } from './db.js'
 import { requireUser } from './auth.js'
-import { modeOf } from './shares.js'
+import { findProject, modeOf } from './shares.js'
 
 export const COMMENTS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS comments (
@@ -58,7 +58,9 @@ export function registerComments(app: Express) {
   const access = (req: { params: Record<string, unknown>; user?: { id: number } }) => {
     const ownerId = Number(req.params.ownerId)
     const projectId = String(req.params.projectId)
-    const mode = Number.isInteger(ownerId) ? modeOf(ownerId, projectId, req.user!.id) : null
+    let mode = Number.isInteger(ownerId) ? modeOf(ownerId, projectId, req.user!.id) : null
+    // Un projet supprimé n'est plus partagé : ses commentaires non plus.
+    if (mode && !findProject(ownerId, projectId).project) mode = null
     return { ownerId, projectId, mode }
   }
   const one = (ownerId: number, projectId: string, id: number) =>
