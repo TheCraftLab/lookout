@@ -6,6 +6,14 @@
 import { t } from '../lib/i18n'
 
 const NEWS: Record<string, () => string[]> = {
+  '1.4.0': () => [
+    t('Comparer deux versions d\'un chapitre : dans « Versions du chapitre », « Comparer » montre ce qui a été ajouté et retiré, mot à mot.'),
+    t('Le statut de chaque chapitre (idée, brouillon, à relire, fini) en pastille dans la colonne de gauche.'),
+    t('Export EPUB, pour te relire sur téléphone ou liseuse.'),
+    t('Commentaires du relecteur : la personne avec qui tu partages un projet commente un passage, tu réponds et tu règles.'),
+    t('Un onglet ou l\'appli sur téléphone se met à jour tout seul quand tu y reviens : plus besoin de F5.'),
+    t('Pour l\'admin : une page « État du serveur » et un avis quand une nouvelle version sort.'),
+  ],
   '1.3.0': () => [
     t('Exercices d\'écriture : une partie « Exercices » dans la colonne de gauche, et « + Nouvel exercice » pour noter un énoncé.'),
     t('Pendant que tu écris, l\'énoncé reste au-dessus du texte : contraintes à cocher, objectif, jours restants. Un clic sur son titre le replie.'),

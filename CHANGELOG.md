@@ -2,7 +2,7 @@
 
 All notable changes to Lookout. / Les changements de Lookout.
 
-## Unreleased / À venir
+## 1.4.0
 
 ### English
 **In testing** (beta only, Settings > Features in testing)
