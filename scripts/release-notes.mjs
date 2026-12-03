@@ -9,7 +9,9 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
   process.exit(2)
 }
 const lines = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8').split('\n')
-const start = lines.findIndex((l) => new RegExp(`^## \\[?v?${version.replace(/\./g, '\\.')}\\]?(\\s|$)`).test(l))
+// La version d'un titre « ## 1.2.3 », « ## [1.2.3] » ou « ## v1.2.3 - date ».
+const headingVersion = (l) => (l.startsWith('## ') ? l.slice(3).trim().split(/\s/)[0].replace(/^\[|\]$/g, '').replace(/^v/, '') : null)
+const start = lines.findIndex((l) => headingVersion(l) === version)
 if (start < 0) {
   console.error(`Pas de section « ## ${version} » dans CHANGELOG.md / No "## ${version}" section in CHANGELOG.md`)
   process.exit(1)
