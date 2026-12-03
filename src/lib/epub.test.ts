@@ -26,7 +26,7 @@ describe('export EPUB (#24)', () => {
     { title: 'La tour', body: 'Elias monta au **phare**.\n\nIl *attendit* & regarda <loin>.' },
     { title: 'Le guet', body: '## Matin\n\nRien.' },
   ]
-  const files = unzip(toEpub('Je descends', chapters, 'p1', new Date('2026-12-03T10:00:00Z')))
+  const files = unzip(toEpub('Je descends', chapters, new Date('2026-12-03T10:00:00Z')))
 
   test("le premier fichier est « mimetype », comme l'exige le format", () => {
     expect([...files.keys()][0]).toBe('mimetype')
@@ -41,6 +41,7 @@ describe('export EPUB (#24)', () => {
     expect(nav).toContain('<a href="chap1.xhtml">La tour</a>')
     expect(nav).toContain('<a href="chap2.xhtml">Le guet</a>')
     expect(files.get('OEBPS/content.opf')).toContain('<dc:title>Je descends</dc:title>')
+    expect(files.get('OEBPS/content.opf')).toMatch(/<dc:identifier id="uid">urn:uuid:[0-9a-f-]{36}<\/dc:identifier>/)
   })
 
   test('gras, italique et caractères spéciaux sont gardés proprement', () => {

@@ -93,7 +93,7 @@ export async function buildExport(
     case 'pdf':
       return { filename, data: await toPdf(project.name, chapters) }
     case 'epub':
-      return { filename, data: new Blob([toEpub(scope === 'chapter' ? `${project.name} - ${chapter.title}` : project.name, chapters, project.id)], { type: 'application/epub+zip' }) }
+      return { filename, data: new Blob([toEpub(scope === 'chapter' ? `${project.name} - ${chapter.title}` : project.name, chapters)], { type: 'application/epub+zip' }) }
   }
 }
 
@@ -171,9 +171,9 @@ ${blocks}
 `
 }
 
-export function toEpub(title: string, chapters: { title: string; body: string }[], id: string, when = new Date()): Uint8Array<ArrayBuffer> {
+export function toEpub(title: string, chapters: { title: string; body: string }[], when = new Date()): Uint8Array<ArrayBuffer> {
   const lang = getLang()
-  const uid = `urn:lookout:${id}`
+  const uid = `urn:uuid:${crypto.randomUUID()}` // identifiant du livre, exigé par le format
   const modified = when.toISOString().replace(/\.\d{3}Z$/, 'Z')
   const files = chapters.map((c, i) => ({ href: `chap${i + 1}.xhtml`, title: c.title, body: c.body }))
   const opf = `<?xml version="1.0" encoding="utf-8"?>
