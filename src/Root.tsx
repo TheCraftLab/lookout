@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import App from './App'
 import { ApiError, api, type Health, type User } from './lib/api'
+import { setChannel } from './lib/flags'
 import { merge, pull } from './lib/sync'
 import { loadCachedLibrary, loadSyncMeta, newLibrary, prepareLibrary, quickHash, setStorageUser } from './lib/storage'
 import { ChangePasswordScreen, ForgotScreen, LoginScreen, ResetPasswordScreen, ServerDownScreen, SetupScreen } from './components/AuthScreens'
@@ -54,6 +55,7 @@ export default function Root() {
     try {
       const health = await api<Health>('/api/health')
       setLang(health.defaultLang) // la langue des écrans de connexion
+      setChannel(health.channel) // prod, bêta ou aperçu : décide des fonctions en test
       if (health.needsSetup) return setState({ kind: 'setup', health })
       // Arrivée par le lien « nouveau mot de passe » reçu par e-mail
       const token = new URLSearchParams(location.search).get('reset')

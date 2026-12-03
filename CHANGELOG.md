@@ -19,6 +19,11 @@ All notable changes to Lookout. / Les changements de Lookout.
 - Two sign-ups with the same login at the same moment: the second one gets a clean "login taken" error. Unexpected errors now answer in JSON.
 - Demo mode (beta) checks its account on each request: after a restore, it picks the first admin again instead of a wrong or missing account.
 - A manual backup is now named `-manuelle` and no longer replaces the nightly one. It is still sent to the WebDAV storage.
+- Deleting a shared chapter (or its project) while a collaborator holds its lock first saves the collaborator's latest text in the owner's version history.
+
+**For contributors**
+- Trunk-based workflow with feature flags (`src/lib/flags.ts`): unfinished features are merged switched off, can be turned on in Settings > Features in testing on the beta and on PR previews, and are always off on stable.
+- PR previews: a pull request with the `aperçu` label gets its own image, `:pr-<number>`. `/api/health` now returns the image's channel (`stable`, `edge`, `preview` or `dev`). See `CONTRIBUTING.md`.
 
 ### Français
 
@@ -35,6 +40,11 @@ All notable changes to Lookout. / Les changements de Lookout.
 - Deux inscriptions au même identifiant au même moment : la seconde reçoit une erreur propre « identifiant pris ». Les erreurs imprévues répondent en JSON.
 - Mode démo (bêta) : il vérifie son compte à chaque requête. Après une restauration, il reprend le premier admin au lieu d'un compte faux ou disparu.
 - Une sauvegarde manuelle porte maintenant `-manuelle` dans son nom et ne remplace plus celle de la nuit. Elle part toujours sur le stockage WebDAV.
+- Supprimer un chapitre partagé (ou son projet) pendant qu'un collaborateur en tient le verrou range d'abord le dernier texte du collaborateur dans l'historique des versions de l'auteur.
+
+**Pour les contributeurs**
+- Méthode « trunk-based » avec interrupteurs (`src/lib/flags.ts`) : une fonction pas finie est fusionnée éteinte. On peut l'allumer dans Réglages > Fonctions en test sur la bêta et sur les aperçus de PR. En prod, elle reste toujours éteinte.
+- Aperçus de PR : une pull request avec l'étiquette `aperçu` a sa propre image, `:pr-<numéro>`. `/api/health` donne maintenant le canal de l'image (`stable`, `edge`, `preview` ou `dev`). Voir `CONTRIBUTING.md`.
 
 ## 1.3.1
 

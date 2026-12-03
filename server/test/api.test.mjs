@@ -391,6 +391,21 @@ describe('verrous côté serveur (#17)', () => {
     const v = await admin('/api/versions?chapter=c1')
     assert.ok(v.data.versions.some((x) => x.source === 'pendant un verrou' && x.content.startsWith('Tapé par')))
   })
+  test('supprimer un chapitre tenu par le collaborateur garde son texte dans l\'historique', async () => {
+    const cur = (await admin('/api/library')).data
+    const lib = structuredClone(cur.library)
+    const extra = { ...lib.projects[0].chapters[0], id: 'c2', title: 'Chapitre 2', content: 'Brouillon', updatedAt: 5 }
+    lib.projects[0].chapters.push(extra)
+    assert.equal((await admin('/api/library', { method: 'PUT', body: { baseRevision: cur.revision, library: lib } })).status, 200)
+    await admin('/api/shares', { method: 'POST', body: { projectId: 'p1', targetId: leaId, mode: 'write' } })
+    assert.equal((await lea(`/api/shared/${adminId}/p1/chapters/c2`, { method: 'PUT', body: { content: 'Dernier texte de Léa' } })).status, 200)
+    const now = (await admin('/api/library')).data
+    const del = structuredClone(now.library)
+    del.projects[0].chapters = del.projects[0].chapters.filter((c) => c.id !== 'c2')
+    assert.equal((await admin('/api/library', { method: 'PUT', body: { baseRevision: now.revision, library: del } })).status, 200)
+    const v = await admin('/api/versions?chapter=c2')
+    assert.ok(v.data.versions.some((x) => x.source === 'pendant un verrou' && x.content === 'Dernier texte de Léa'))
+  })
   test("le reste de la bibliothèque s'enregistre toujours", async () => {
     const cur = (await admin('/api/library')).data
     const lib = structuredClone(cur.library)

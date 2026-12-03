@@ -1,6 +1,7 @@
 // Les panneaux qui s'ouvrent depuis la barre du haut :
 // Exporter, Importer, Versions, Séance (minuteur et ambiance), Réglages.
 
+import { FLAGS, setFlag, useCanTest, useFlag, type Flag } from '../lib/flags'
 import { useEffect, useState } from 'react'
 import type { LibraryApi } from '../hooks/useLibrary'
 import type { FocusMode, Sound } from '../types'
@@ -332,6 +333,33 @@ export function SettingsPanel({ api }: { api: LibraryApi }) {
         <Choice options={[['clair', t('Clair')], ['sombre', t('Sombre')], ['systeme', t('Système')]]} value={s.theme} onChange={(theme) => api.setSettings({ theme: theme as 'clair' | 'sombre' | 'systeme' })} />
       </div>
       <p className="small">{t('Raccourcis : Échap cache ou montre les outils, Ctrl+S enregistre et crée une version.')}</p>
+      <TestFlags />
+    </div>
+  )
+}
+
+// Fonctions en test : visibles seulement sur la bêta et les aperçus,
+// jamais en prod (voir lib/flags.ts).
+function TestFlags() {
+  const testable = useCanTest()
+  if (!testable) return null
+  return (
+    <>
+      <h4>{t('Fonctions en test')}</h4>
+      {FLAGS.length === 0 && <p className="small">{t('Aucune fonction en test pour le moment.')}</p>}
+      {FLAGS.map((f) => (
+        <FlagRow key={f.id} flag={f} />
+      ))}
+    </>
+  )
+}
+
+function FlagRow({ flag }: { flag: Flag }) {
+  const on = useFlag(flag.id)
+  return (
+    <div className="row">
+      <span title={t(flag.help)}>{t(flag.label)}</span>
+      <Choice options={[['on', t('Activé')], ['off', t('Désactivé')]]} value={on ? 'on' : 'off'} onChange={(v) => setFlag(flag.id, v === 'on')} />
     </div>
   )
 }
