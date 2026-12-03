@@ -68,6 +68,7 @@ test("l'admin crée un compte, qui ne voit pas les textes des autres", async ({ 
   await showTools(page)
   await page.click('.me')
   await page.click('.menu >> text=Administration')
+  await page.click('.acctNav >> text=Comptes')
   await page.fill('.acctCard input >> nth=0', 'Léa')
   await page.fill('.acctCard input >> nth=1', 'lea')
   await page.click('text=Créer le compte')
@@ -478,4 +479,32 @@ test('#32 : un onglet qui revient au premier plan se met à jour sans F5', async
   // …jusqu'à ce qu'il revienne au premier plan
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(page.locator('textarea')).toHaveValue(/La brume monta du lac\./, { timeout: 5_000 })
+})
+
+test("#29 #30 : état du serveur et nouvelle version pour l'admin", async ({ page }) => {
+  await login(page)
+  await showTools(page)
+  await page.click('.me')
+  await page.click('.menu >> text=Administration')
+  // L'administration s'ouvre sur l'état du serveur : cinq contrôles colorés.
+  await expect(page.getByRole('heading', { name: 'État du serveur' })).toBeVisible()
+  await expect(page.locator('.statusRow')).toHaveCount(5)
+  await expect(page.locator('.statusRow[data-check="https"]')).toHaveClass(/warn/) // HTTP, mais en local
+  await expect(page.locator('.statusRow[data-check="mail"]')).toContainText('Régler l\'envoi')
+  await expect(page.locator('.statusRow[data-check="disk"]')).toContainText('libres sur')
+  // Une release plus récente (fausse, voir playwright.config.ts) est trouvée.
+  await page.click('text=Vérifier maintenant')
+  await expect(page.locator('.updateCard .notice')).toContainText('Lookout 99.1.0 est disponible.')
+  await expect(page.locator('.updateCard .cmd')).toContainText('docker compose pull')
+  // Au chargement suivant, un lien le signale en bas de la colonne, et y mène.
+  await page.reload()
+  await page.click('.sideVersion .newVersion')
+  await expect(page.locator('.updateCard')).toContainText('Nouvelle version 99.1.0')
+  // Coupée, la vérification ne signale plus rien.
+  await page.click('[role=switch][aria-label="Chercher une nouvelle version chaque jour"]')
+  await expect(page.locator('.updateCard .notice')).toHaveCount(0)
+  await expect(page.locator('.sideVersion .newVersion')).toHaveCount(0) // la colonne suit tout de suite
+  await page.reload()
+  await expect(page.locator('.sideVersion')).toBeVisible()
+  await expect(page.locator('.sideVersion .newVersion')).toHaveCount(0)
 })

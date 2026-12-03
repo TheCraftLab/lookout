@@ -9,6 +9,10 @@ All notable changes to Lookout. / Les changements de Lookout.
 - Entry preview on hover: hover a name from your world in the text to see a small card with its type, picture and first fields. Ctrl+click still opens the full entry (#20).
 - New Universe page: a calmer layout. On the left, the universe menu, the card types and the cards. On the right, the card reads like text (click to edit), empty fields become "+ Role", "+ Appearance" buttons, nicknames are small labels, and the delete action moves to a "⋯" menu. On phones, the list and the card are two screens.
 
+**Added**
+- Administration > Server status: a clear checklist for the admin (HTTPS, nightly backup, off-server copy, email, free disk space), each line green, orange or red with a link to the fix (#29).
+- "New version available": once a day the server reads the latest release number on GitHub (nothing else is sent). Admins see a link at the bottom of the sidebar, then the release notes and how to update. Can be turned off in Server status or with `LOOKOUT_UPDATE_CHECK=0`; beta images don't check (#30).
+
 **Project**
 - Dependabot and CodeQL watch dependencies and code security (#28). Release notes are prepared from this changelog (#31).
 
@@ -24,6 +28,10 @@ All notable changes to Lookout. / Les changements de Lookout.
 **En test** (bêta seulement, Réglages > Fonctions en test)
 - Aperçu des fiches au survol : survole un nom de ton univers dans le texte pour voir une petite carte avec son type, son image et ses premiers champs. Ctrl+clic ouvre toujours la fiche complète (#20).
 - Nouvelle page Univers, plus calme. À gauche, le menu de l'univers, les types de fiches et les fiches. À droite, la fiche se lit comme un texte (clic pour modifier), les champs vides deviennent des boutons « + Rôle », « + Apparence », les surnoms sont de petites étiquettes et la suppression passe dans un menu « ⋯ ». Sur téléphone, la liste et la fiche sont deux écrans.
+
+**Ajouté**
+- Administration > État du serveur : une liste de contrôle claire pour l'admin (HTTPS, sauvegarde de la nuit, copie hors du serveur, e-mail, place libre), chaque ligne verte, orange ou rouge avec un lien vers la solution (#29).
+- « Nouvelle version disponible » : une fois par jour, le serveur lit le numéro de la dernière release sur GitHub (rien d'autre n'est envoyé). L'admin voit un lien en bas de la colonne de gauche, puis les nouveautés et comment mettre à jour. Désactivable dans État du serveur ou avec `LOOKOUT_UPDATE_CHECK=0` ; les images bêta ne vérifient pas (#30).
 
 **Projet**
 - Dependabot et CodeQL surveillent les dépendances et la sécurité du code (#28). Les notes de release sont préparées depuis ce changelog (#31).

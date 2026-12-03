@@ -16,6 +16,8 @@ const PORT = 18000 + Math.floor(Math.random() * 1000)
 const BASE = `http://127.0.0.1:${PORT}`
 const dataDir = mkdtempSync(path.join(tmpdir(), 'lookout-test-'))
 let server
+// Une fausse « dernière release » GitHub, pour tester l'alerte de nouvelle version sans Internet.
+const FAKE_RELEASE = 'data:application/json,' + encodeURIComponent(JSON.stringify({ tag_name: 'v99.1.0', body: '### Nouveau\n- Une chose', html_url: 'https://example.org/r' }))
 
 // Un « navigateur » minimal : il garde son cookie de session.
 function client() {
@@ -47,7 +49,7 @@ const library = (text) => ({
 
 before(async () => {
   server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'dist/index.js'], {
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, STATIC_DIR: dataDir, IMPORT_MAX_MB: '5' },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, STATIC_DIR: dataDir, IMPORT_MAX_MB: '5', LOOKOUT_UPDATE_URL: FAKE_RELEASE },
     stdio: 'ignore',
   })
   // On attend que le serveur réponde.
@@ -478,6 +480,37 @@ describe('durcissement (#17)', () => {
   test('une sauvegarde manuelle est marquée comme telle', async () => {
     const made = await admin('/api/admin/backups', { method: 'POST' })
     assert.match(made.data.name, /-manuelle/)
+  })
+})
+
+describe('état du serveur et nouvelle version (#29, #30)', () => {
+  test("l'admin voit les contrôles, Léa non", async () => {
+    const r = await admin('/api/admin/status')
+    assert.equal(r.status, 200)
+    assert.deepEqual(r.data.checks.map((c) => c.id), ['https', 'backup', 'offsite', 'mail', 'disk'])
+    const https = r.data.checks.find((c) => c.id === 'https')
+    assert.equal(https.level, 'warn') // HTTP simple, mais sur la machine même
+    assert.equal(typeof r.data.checks.find((c) => c.id === 'disk').info.free, 'number')
+    assert.ok(r.data.version)
+    assert.equal((await lea('/api/admin/status')).status, 403)
+  })
+  test('derrière un proxy HTTPS, le contrôle passe au vert', async () => {
+    const r = await fetch(BASE + '/api/admin/status', { headers: { Cookie: await cookieOf(admin), 'X-Forwarded-Proto': 'https' } })
+    assert.equal((await r.json()).checks.find((c) => c.id === 'https').level, 'ok')
+  })
+  test('une release plus récente est signalée, avec ses notes', async () => {
+    const r = await admin('/api/admin/update/check', { method: 'POST' })
+    assert.equal(r.status, 200)
+    assert.equal(r.data.latest, '99.1.0')
+    assert.equal(r.data.newer, true)
+    assert.match(r.data.notes, /Une chose/)
+  })
+  test("coupée par l'admin, la vérification ne signale plus rien", async () => {
+    const r = await admin('/api/admin/update', { method: 'PATCH', body: { enabled: false } })
+    assert.equal(r.data.enabled, false)
+    assert.equal(r.data.newer, false)
+    assert.equal((await admin('/api/admin/update/check', { method: 'POST' })).status, 409)
+    await admin('/api/admin/update', { method: 'PATCH', body: { enabled: true } })
   })
 })
 

@@ -97,6 +97,7 @@ Tes données sont dans le volume `lookout-data` : une mise à jour n'y touche ja
 | `DATA_DIR` | `/data` | Base de données et sauvegardes |
 | `BACKUPS_KEPT` | `30` | Nombre de sauvegardes gardées |
 | `TZ` | UTC | Fuseau horaire (la sauvegarde de nuit se fait à 3 h) |
+| `LOOKOUT_UPDATE_CHECK` | `1` | `0` = ne jamais chercher de nouvelle version sur GitHub (sinon une fois par jour, image `:latest` seulement) |
 | `LOOKOUT_DEMO` | (vide) | `1` = mode démo pour une instance de test : connexion automatique au premier compte admin (créé s'il n'existe pas), badge « Bêta » visible. **Image `:edge` seulement**, ignoré par `:latest`. |
 
 La langue, l'inscription libre et les comptes se règlent dans l'appli (Administration).

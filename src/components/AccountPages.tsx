@@ -6,8 +6,9 @@ import { api, type User } from '../lib/api'
 import { forgetCache } from '../lib/storage'
 import { errorText, MIN_PASSWORD } from './AuthScreens'
 import { getLang, locale, setLang, t } from '../lib/i18n'
+import { Toggle } from './Panels'
 
-export type AccountView = 'compte' | 'comptes' | 'sauvegardes' | 'installation'
+export type AccountView = 'compte' | 'etat' | 'comptes' | 'sauvegardes' | 'installation'
 
 type Props = {
   user: User
@@ -16,13 +17,14 @@ type Props = {
   onUserChange: (u: User) => void
   onImported: () => void // des projets ont été ajoutés : on recharge les textes
   notify: (msg: string) => void
+  onUpdate?: (u: UpdateState) => void // l'état « nouvelle version » a changé : la colonne de gauche suit
 }
 
-export function AccountPages({ user, page, onPage, onUserChange, onImported, notify }: Props) {
+export function AccountPages({ user, page, onPage, onUserChange, onImported, notify, onUpdate }: Props) {
   const admin = user.role === 'admin'
   const links: [AccountView, string][] = [
     ['compte', t('Mon compte')],
-    ...(admin ? ([['comptes', t('Comptes')], ['sauvegardes', t('Sauvegardes')], ['installation', t('Réglages de l\'installation')]] as [AccountView, string][]) : []),
+    ...(admin ? ([['etat', t('État du serveur')], ['comptes', t('Comptes')], ['sauvegardes', t('Sauvegardes')], ['installation', t('Réglages de l\'installation')]] as [AccountView, string][]) : []),
   ]
   return (
     <div className="acctPage">
@@ -33,6 +35,7 @@ export function AccountPages({ user, page, onPage, onUserChange, onImported, not
       </nav>
       <div className="acctMain">
         {page === 'compte' && <MyAccount user={user} onUserChange={onUserChange} onImported={onImported} notify={notify} />}
+        {admin && page === 'etat' && <ServerStatus onPage={onPage} notify={notify} onUpdate={onUpdate} />}
         {admin && page === 'comptes' && <Users me={user} notify={notify} />}
         {admin && page === 'sauvegardes' && <Backups notify={notify} />}
         {admin && page === 'installation' && <InstallSettings notify={notify} />}
@@ -51,6 +54,148 @@ const stop = (e: React.KeyboardEvent) => e.stopPropagation() // Échap ne bascul
 const fmtDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : t('jamais')
 const fmtSize = (b: number) => (b > 1e6 ? t('{n} Mo', { n: (b / 1e6).toLocaleString(locale(), { maximumFractionDigits: 1 }) }) : t('{n} Ko', { n: Math.ceil(b / 1e3) }))
+
+// ---------- État du serveur (#29) et nouvelle version (#30) ----------
+
+type Level = 'ok' | 'warn' | 'bad'
+type Check = { id: 'https' | 'backup' | 'offsite' | 'mail' | 'disk'; level: Level; info: Record<string, string | number | boolean | null> }
+export type UpdateState = {
+  enabled: boolean; envOff: boolean; followsMain: boolean; current: string; checkedAt: string | null
+  latest: string | null; newer: boolean; notes: string; url: string; error: string
+}
+type Status = { checks: Check[]; version: string; commit: string; channel: string; update: UpdateState }
+
+const guide = (name: string) => `https://github.com/TheCraftLab/lookout/blob/main/docs/${name}${getLang() === 'en' ? '' : '.fr'}.md`
+const fmtGb = (b: number) => t('{n} Go', { n: (b / 1024 ** 3).toLocaleString(locale(), { maximumFractionDigits: 1 }) })
+
+// Le titre, l'explication et la solution de chaque contrôle.
+function describeCheck(c: Check, onPage: (p: AccountView) => void): { title: string; text: string; fix?: ReactNode } {
+  const i = c.info
+  switch (c.id) {
+    case 'https':
+      return {
+        title: t('Connexion chiffrée (HTTPS)'),
+        text: c.level === 'ok' ? t('Lookout est servi en HTTPS.') : i.local ? t('Tu es en HTTP simple, sur la machine même : pas de souci tant que Lookout n\'est pas ouvert sur Internet.') : t('Lookout est servi en HTTP simple : les mots de passe passent en clair sur le réseau.'),
+        fix: c.level === 'ok' ? undefined : <a href={guide('https')} target="_blank" rel="noreferrer">{t('Guide HTTPS')}</a>,
+      }
+    case 'backup':
+      return {
+        title: t('Sauvegarde de la nuit'),
+        text: i.at ? t('Dernière sauvegarde automatique : {date}.', { date: fmtDate(String(i.at)) }) : t('Pas encore de sauvegarde automatique (elle se fait chaque nuit à 3 h).'),
+        fix: c.level === 'ok' ? undefined : <button className="linkBtn" onClick={() => onPage('sauvegardes')}>{t('Voir les sauvegardes')}</button>,
+      }
+    case 'offsite':
+      return {
+        title: t('Copie hors du serveur'),
+        text: !i.enabled
+          ? t('Aucune copie ailleurs : si le disque lâche, les sauvegardes partent avec.')
+          : !i.at ? t('Réglée, mais rien n\'est encore parti.')
+          : i.ok ? t('Dernière copie envoyée : {date}.', { date: fmtDate(String(i.at)) })
+          : t('Dernière copie ratée ({date}) : {error}', { date: fmtDate(String(i.at)), error: String(i.error ?? '') }),
+        fix: c.level === 'ok' ? undefined : <button className="linkBtn" onClick={() => onPage('sauvegardes')}>{t('Régler la copie')}</button>,
+      }
+    case 'mail':
+      return {
+        title: t('Envoi d\'e-mails'),
+        text: c.level === 'ok' ? t('Réglé : le lien « Mot de passe oublié ? » marche.') : t('Pas réglé : un mot de passe oublié se règle seulement avec la commande de secours.'),
+        fix: c.level === 'ok' ? undefined : <button className="linkBtn" onClick={() => onPage('installation')}>{t('Régler l\'envoi')}</button>,
+      }
+    case 'disk':
+      return {
+        title: t('Place libre'),
+        text: i.free === null ? t('Impossible de lire la place libre du volume des données.') : t('{free} libres sur {total} dans le volume des données.', { free: fmtGb(Number(i.free)), total: fmtGb(Number(i.total)) }),
+        fix: c.level === 'ok' ? undefined : <button className="linkBtn" onClick={() => onPage('sauvegardes')}>{t('Faire du tri dans les sauvegardes')}</button>,
+      }
+  }
+}
+
+const LEVEL_LABEL: Record<Level, string> = { ok: 'OK', warn: 'À regarder', bad: 'À régler' }
+
+function ServerStatus({ onPage, notify, onUpdate }: { onPage: (p: AccountView) => void; notify: (m: string) => void; onUpdate?: (u: UpdateState) => void }) {
+  const [s, setS] = useState<Status | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    api<Status>('/api/admin/status').then((st) => { setS(st); onUpdate?.(st.update) }, () => notify(t('Le serveur ne répond pas.')))
+  }, [notify, onUpdate])
+  if (!s) return <p className="small">{t('Chargement…')}</p>
+  const u = s.update
+  const setUpdate = (update: UpdateState) => {
+    setS({ ...s, update })
+    onUpdate?.(update)
+  }
+  const checkNow = async () => {
+    setBusy(true)
+    try {
+      setUpdate(await api<UpdateState>('/api/admin/update/check', 'POST', {}))
+    } catch (e) {
+      notify(errorText(e))
+    }
+    setBusy(false)
+  }
+  const channel = s.channel === 'stable' ? t('stable') : s.channel === 'edge' ? t('bêta') : s.channel === 'preview' ? t('aperçu') : t('développement')
+  return (
+    <>
+      <h2>{t('État du serveur')}</h2>
+      <p className="intro">{t('Ce qui protège tes textes et ceux des autres comptes. Vert : tout va bien. Orange : à regarder. Rouge : à régler vite.')}</p>
+      <ul className="statusList">
+        {s.checks.map((c) => {
+          const d = describeCheck(c, onPage)
+          return (
+            <li key={c.id} className={`statusRow ${c.level}`} data-check={c.id}>
+              <span className="dot" aria-hidden="true" />
+              <div>
+                <b>{d.title}</b> <span className={`badge lvl ${c.level}`}>{t(LEVEL_LABEL[c.level])}</span>
+                <p className="small">{d.text}</p>
+                {d.fix && <div className="small">{d.fix}</div>}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+
+      <section className="acctCard updateCard">
+        <h3>
+          {t('Version')} {s.version}{' '}
+          <span className="badge">{channel}</span>
+          {u.newer && <span className="badge lvl warn">{t('Nouvelle version {v}', { v: u.latest ?? '' })}</span>}
+        </h3>
+        {s.commit && <p className="small">{t('Commit {c}', { c: s.commit })}</p>}
+        {u.followsMain ? (
+          <p className="small">{t('La bêta suit la branche main, toujours plus récente que la dernière version publiée : pas de vérification ici.')}</p>
+        ) : u.envOff ? (
+          <p className="small">{t('Vérification coupée par la variable LOOKOUT_UPDATE_CHECK.')}</p>
+        ) : (
+          <>
+            <div className="toggleRow">
+              <Toggle on={u.enabled} label={t('Chercher une nouvelle version chaque jour')} onChange={async (v) => setUpdate(await api<UpdateState>('/api/admin/update', 'PATCH', { enabled: v }))} />
+              <span>{t('Chercher une nouvelle version chaque jour')}</span>
+            </div>
+            <p className="small">{t('Une fois par jour, Lookout lit le numéro de la dernière version publiée sur GitHub. Rien d\'autre n\'est envoyé.')}</p>
+            {u.enabled && (
+              <p className="small">
+                {u.checkedAt ? t('Dernière vérification : {date}.', { date: fmtDate(u.checkedAt) }) : t('Pas encore vérifié.')}{' '}
+                {u.error && <span className="err">{t('Échec : {error}', { error: u.error })} </span>}
+                {!u.newer && u.latest && !u.error && t('Tu as la dernière version.')}
+                <button className="linkBtn" disabled={busy} onClick={() => void checkNow()}>{t('Vérifier maintenant')}</button>
+              </p>
+            )}
+          </>
+        )}
+        {u.newer && (
+          <div className="notice" role="status">
+            <b>{t('Lookout {v} est disponible.', { v: u.latest ?? '' })}</b>
+            {u.notes && <pre className="releaseNotes">{u.notes}</pre>}
+            <p className="small">{t('Pour mettre à jour : dans Portainer, ouvre la stack et clique sur « Pull and redeploy ». Ou, dans le dossier de Lookout :')}</p>
+            <pre className="cmd">docker compose pull && docker compose up -d</pre>
+            <p className="small">{t('Tes textes ne bougent pas : ils sont dans le volume des données. Une sauvegarde complète est faite chaque nuit.')}{' '}
+              {u.url && <a href={u.url} target="_blank" rel="noreferrer">{t('Voir sur GitHub')}</a>}
+            </p>
+          </div>
+        )}
+      </section>
+    </>
+  )
+}
 
 // ---------- Mon compte ----------
 

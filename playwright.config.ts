@@ -13,5 +13,7 @@ export default defineConfig({
     command: `rm -rf e2e/.data && PORT=${PORT} DATA_DIR=e2e/.data STATIC_DIR=dist node --disable-warning=ExperimentalWarning server/dist/index.js`,
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: false,
+    // Une fausse « dernière release » GitHub, pour tester l'alerte de nouvelle version (#30) sans Internet.
+    env: { LOOKOUT_UPDATE_URL: 'data:application/json,' + encodeURIComponent(JSON.stringify({ tag_name: 'v99.1.0', body: '- Une nouveauté', html_url: 'https://example.org/r' })) },
   },
 })

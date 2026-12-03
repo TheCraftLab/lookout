@@ -45,9 +45,11 @@ type Props = {
   onEditExercise: (projectId: string) => void // modifier l'énoncé (ou faire d'un projet un exercice)
   version?: string // version de Lookout, affichée en bas de la colonne
   commit?: string
+  newVersion?: string // admin : une version plus récente est publiée (#30)
+  onNewVersion?: () => void
 }
 
-export function Sidebar({ api, view, univType, onOpenUniverse, onWrite, shares, withMe, openShared, onShare, onOpenShared, onGoal, request, onNewExercise, onEditExercise, version, commit }: Props) {
+export function Sidebar({ api, view, univType, onOpenUniverse, onWrite, shares, withMe, openShared, onShare, onOpenShared, onGoal, request, onNewExercise, onEditExercise, version, commit, newVersion, onNewVersion }: Props) {
   const { lib, project, chapter } = api
   const [editing, setEditing] = useState<string | null>(null) // id en cours de renommage
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -285,7 +287,12 @@ export function Sidebar({ api, view, univType, onOpenUniverse, onWrite, shares, 
           </li>
         ))}
       </ul>}
-      {version && <div className="sideVersion" title={commit ? `commit ${commit}` : undefined}>Lookout v{version}</div>}
+      {version && (
+        <div className="sideVersion" title={commit ? `commit ${commit}` : undefined}>
+          Lookout v{version}
+          {newVersion && <button className="newVersion" onClick={onNewVersion}>{t('Nouvelle version {v}', { v: newVersion })}</button>}
+        </div>
+      )}
     </aside>
   )
 }

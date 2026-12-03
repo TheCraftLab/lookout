@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLibrary } from './hooks/useLibrary'
 import { useZen } from './hooks/useZen'
 import { useSync, type SyncStatus } from './hooks/useSync'
-import { AccountPages, type AccountView } from './components/AccountPages'
+import { AccountPages, type AccountView, type UpdateState } from './components/AccountPages'
 import { api as api_, type User } from './lib/api'
 import { forgetCache } from './lib/storage'
 import type { Boot } from './Root'
@@ -115,6 +115,13 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
       setCommit(h.commit ?? '')
     }, () => {})
   }, [])
+  // Admin : une nouvelle version publiée ? (#30) Petit lien en bas de la colonne.
+  const [newVersion, setNewVersion] = useState('')
+  const syncNewVersion = useCallback((u: UpdateState) => setNewVersion(u.newer ? u.latest ?? '' : ''), [])
+  useEffect(() => {
+    if (user.role !== 'admin') return
+    void api_<UpdateState>('/api/admin/update').then((u) => syncNewVersion(u), () => {})
+  }, [user.role, syncNewVersion])
   const [newsClosed, setNewsClosed] = useState(false)
   const showNews = !tourOpen && !newsClosed && version !== '' && user.seenVersion !== version && hasNews(version)
   const closeNews = () => {
@@ -427,7 +434,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         .filter((p) => !p.archived && p.id !== api.project.id)
         .map((p) => ({ id: `p-${p.id}`, group: gGo, label: t('Projet : {name}', { name: p.name }), run: () => { api.selectProject(p.id); setView('write') } })),
       { id: 'account', group: gGo, label: t('Mon compte'), run: () => openAccount('compte') },
-      ...(user.role === 'admin' ? [{ id: 'admin', group: gGo, label: t('Administration'), run: () => openAccount('comptes') }] : []),
+      ...(user.role === 'admin' ? [{ id: 'admin', group: gGo, label: t('Administration'), run: () => openAccount('etat') }] : []),
       { id: 'search', group: gWrite, label: t('Chercher et remplacer'), keys: 'Ctrl F', run: write('chercher') },
       { id: 'cards', group: gWrite, label: t('Fiches du chapitre'), run: write('fiches') },
       { id: 'notes', group: gWrite, label: t('Notes en marge'), run: write('notes') },
@@ -467,6 +474,8 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
         onEditExercise={(id) => { setExDialog(id); setSideOpen(false) }}
         version={version}
         commit={commit}
+        newVersion={newVersion}
+        onNewVersion={() => { openAccount('etat'); setSideOpen(false) }}
       />
       {sideOpen && <div className="sideShade" onClick={() => setSideOpen(false)} />}
       {demo && (
@@ -542,7 +551,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
                   <div className="menuHead"><b>{user.name}</b><span className="small">{user.role === 'admin' ? t('Administrateur') : t('Auteur')}</span></div>
                   <button role="menuitem" onClick={() => openAccount('compte')}>{t('Mon compte')}</button>
                   <button role="menuitem" onClick={() => { setMenuOpen(false); setView('write'); setTourOpen(true) }}>{t('Revoir le tutoriel')}</button>
-                  {user.role === 'admin' && <button role="menuitem" onClick={() => openAccount('comptes')}>{t('Administration')}</button>}
+                  {user.role === 'admin' && <button role="menuitem" onClick={() => openAccount('etat')}>{t('Administration')}</button>}
                   {logoutWarn ? (
                     <>
                       <p className="small">{t('Des modifications ne sont pas encore arrivées sur le serveur. En te déconnectant maintenant, tu les perds.')}</p>
@@ -677,6 +686,7 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
             onUserChange={onUserChange}
             onImported={() => void sync.pullNow()}
             notify={notify}
+            onUpdate={syncNewVersion}
           />
         )}
         {view === 'partage' && openShared && (
