@@ -1,7 +1,7 @@
 // La page Univers, en plein écran : la liste des fiches à gauche,
 // la fiche choisie à droite, modifiable directement.
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LibraryApi } from '../hooks/useLibrary'
 import type { Entry, EntryType } from '../types'
 import { FIELDS, countNames, entrySubtitle, initials, makeNameFinder, resizeImage, typeInfo, types } from '../lib/universe'
@@ -146,6 +146,14 @@ function EntryEditor({ api, entry, onSelect, onOpenChapter }: { api: LibraryApi;
   const [rename, setRename] = useState<{ pairs: RenamePair[]; from: string; to: string; count: number; chapters: number } | null>(null)
   const [keepAlias, setKeepAlias] = useState(false)
   const [renameDone, setRenameDone] = useState('')
+  // Sur téléphone, l'encadré s'affiche souvent sous le bas de l'écran (et
+  // le clavier qui se ferme décale la page) : on le fait défiler à la vue.
+  const renameRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!rename) return
+    const id = window.setTimeout(() => renameRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 250)
+    return () => window.clearTimeout(id)
+  }, [rename])
   // Tous les chapitres des projets qui utilisent cet univers
   const universeChapters = () =>
     api.lib.projects.filter((p) => p.universeId === universe.id).flatMap((p) => p.chapters.map((c) => ({ projectId: p.id, chapter: c })))
@@ -228,7 +236,7 @@ function EntryEditor({ api, entry, onSelect, onOpenChapter }: { api: LibraryApi;
             aria-label={t('Nom')}
           />
           {rename && (
-            <div className="renameBox" role="alert">
+            <div className="renameBox" role="alert" ref={renameRef}>
               <p>
                 {t('« {from} » apparaît {count} fois dans {n} chapitre{ns}. Remplacer par « {to} » ?', {
                   from: rename.from, to: rename.to, count: rename.count, n: rename.chapters, ns: rename.chapters > 1 ? 's' : '',

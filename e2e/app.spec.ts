@@ -127,6 +127,9 @@ test('renommer une fiche la renomme dans tout le texte', async ({ page }) => {
   await expect(page.locator('.small.ok')).toContainText('1 remplacement')
   await page.click('.tools >> text=Écrire')
   await expect(page.locator('textarea')).toHaveValue(/Puis Mirabelle/)
+  // Le renommage est bien parti sur le serveur (fiche et texte)
+  await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).toContain('Puis Mirabelle')
+  await expect.poll(() => serverLibrary(page), { timeout: 10_000 }).toContain('"name":"Mirabelle"')
 })
 
 test('#20 : aperçu d\'une fiche au survol, derrière son interrupteur', async ({ page }) => {
@@ -216,6 +219,27 @@ test('sur téléphone : tiroir des chapitres et menu des outils', async ({ brows
   // L'appli est installable : le manifeste est servi
   const manifest = await (await page.request.get('/manifest.webmanifest')).json()
   expect(manifest.icons.length).toBeGreaterThan(1)
+})
+
+test('sur téléphone : l\'encadré « Remplacer partout » se montre après un renommage', async ({ browser }) => {
+  const phone = await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })
+  const page = await phone.newPage()
+  await login(page)
+  await page.tap('.burger')
+  await page.tap('.side >> text=Personnages')
+  await page.tap('.card >> text=Mirabelle')
+  const name = page.locator('.bigName')
+  await name.tap()
+  await name.fill('Mira')
+  await name.press('Enter')
+  const box = page.locator('.renameBox')
+  await expect(box).toContainText('« Mirabelle » apparaît')
+  // Tout l'encadré doit être à l'écran, bouton compris, sans avoir à faire défiler.
+  await expect(box).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: 'test-results/mobile-renommer.png' })
+  await page.tap('text=Remplacer partout')
+  await expect(page.locator('.small.ok')).toContainText('1 remplacement')
+  await phone.close()
 })
 
 test("l'interface passe en anglais", async ({ page }) => {
