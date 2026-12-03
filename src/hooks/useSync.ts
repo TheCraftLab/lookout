@@ -92,10 +92,36 @@ export function useSync({ lib, replace, revision: startRevision, serverJson, onL
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Un onglet (ou l'appli sur téléphone) qui revient au premier plan se met
+  // à jour tout de suite : plus besoin de F5 (#32). Le focus de la fenêtre et
+  // le retour de l'onglet arrivent souvent ensemble : un seul appel suffit.
+  const lastPull = useRef(0)
   useEffect(() => {
-    const onFocus = () => void pullNow()
-    window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
+    const catchUp = () => {
+      if (document.visibilityState !== 'visible') return
+      if (Date.now() - lastPull.current < 2000) return
+      lastPull.current = Date.now()
+      void pullNow()
+    }
+    window.addEventListener('focus', catchUp)
+    document.addEventListener('visibilitychange', catchUp)
+    return () => {
+      window.removeEventListener('focus', catchUp)
+      document.removeEventListener('visibilitychange', catchUp)
+    }
+  }, [pullNow])
+
+  // Onglet ouvert et visible, mais rien ne bouge ici : on regarde quand même
+  // toutes les minutes si un autre appareil a écrit. Pas pendant qu'un envoi
+  // attend (la fusion se fera à l'envoi).
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      if (JSON.stringify(libRef.current) !== lastSent.current) return
+      lastPull.current = Date.now()
+      void pullNow()
+    }, 60000)
+    return () => clearInterval(id)
   }, [pullNow])
 
   // Serveur injoignable ? On réessaie toutes les 30 secondes.

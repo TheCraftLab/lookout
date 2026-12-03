@@ -40,6 +40,8 @@ Lookout uses **trunk-based development**: `main` is the only long-lived branch.
   3. On the beta, turn it on in Settings > Features in testing. On a PR preview, flags are on by default. On stable, they are always off, whatever the browser says.
   4. When the feature is ready, remove its flag and the `if`s that test it. It ships with the next release.
 - **Hotfixes** follow the same path (branch, PR, beta), just faster.
+- **Dependencies** are watched by Dependabot (weekly PRs, security fixes right away) and the code is scanned by CodeQL on every PR. Dependabot PRs go through CI like any other.
+- **Releasing:** move the "Unreleased" section of `CHANGELOG.md` under `## X.Y.Z` and bump the version in both `package.json` files. Then Actions > *Release notes* > Run workflow with the version: it creates a draft release `vX.Y.Z` with that CHANGELOG section. Read it and click *Publish*; publishing creates the tag, which builds `:latest`. A release created by hand with empty notes gets the same section automatically.
 
 The image's channel is written into it at build time (`LOOKOUT_CHANNEL`) and returned by `/api/health`; an environment variable cannot change it.
 
