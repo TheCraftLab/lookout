@@ -129,6 +129,39 @@ test('renommer une fiche la renomme dans tout le texte', async ({ page }) => {
   await expect(page.locator('textarea')).toHaveValue(/Puis Mirabelle/)
 })
 
+test('#20 : aperçu d\'une fiche au survol, derrière son interrupteur', async ({ page }) => {
+  await login(page)
+  // Une fiche toute neuve, créée depuis « @ », pour ne dépendre d'aucun autre test
+  await page.locator('textarea').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type(' Ensuite @Oscar')
+  await page.keyboard.press('Enter')
+  await page.mouse.move(5, 5)
+  const name = page.locator('.mirror .nm', { hasText: 'Oscar' }).first()
+  const hoverName = async () => {
+    const box = (await name.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2)
+  }
+  // Éteint par défaut : rien au survol
+  await hoverName()
+  await page.waitForTimeout(600)
+  await expect(page.locator('.entryPreview')).toHaveCount(0)
+  // On l'allume dans Réglages > Fonctions en test
+  await openMore(page)
+  await page.click('.menu >> text=Réglages')
+  await expect(page.locator('.panel')).toContainText('Fonctions en test')
+  await page.click('.panel .row:has-text("Aperçu des fiches au survol") >> text=Activé')
+  await page.keyboard.press('Escape')
+  await hoverName()
+  await expect(page.locator('.entryPreview')).toContainText('Oscar')
+  await expect(page.locator('.entryPreview')).toContainText('Personnage')
+  await page.screenshot({ path: 'test-results/apercu-fiche.png' })
+  // Il disparaît quand la souris quitte le texte
+  await page.mouse.move(5, 5)
+  await expect(page.locator('.entryPreview')).toHaveCount(0)
+})
+
 test('thème sombre', async ({ page }) => {
   await login(page)
   await openMore(page)

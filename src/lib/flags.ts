@@ -16,7 +16,9 @@ import { useSyncExternalStore } from 'react'
 export type Flag = { id: string; label: string; help: string }
 
 // Les fonctions en test en ce moment (libellés traduits à l'affichage).
-export const FLAGS: Flag[] = []
+export const FLAGS: Flag[] = [
+  { id: 'apercu-fiches', label: 'Aperçu des fiches au survol', help: 'Survole un nom de ton univers dans le texte pour voir sa fiche (#20).' },
+]
 
 // Le canal de l'image, donné par le serveur (/api/health) :
 // stable = prod, edge = bêta, preview = aperçu d'une PR, dev = sources.

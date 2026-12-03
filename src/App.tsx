@@ -1,5 +1,7 @@
 // Le composant principal : il assemble toutes les pièces.
 
+import { useFlag } from './lib/flags'
+import { EntryPreview } from './components/EntryPreview'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLibrary } from './hooks/useLibrary'
 import { useZen } from './hooks/useZen'
@@ -232,6 +234,20 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
     ],
     [nameMatches, searchRe, api.chapter.content, placedNotes, proofIssues],
   )
+
+  // Aperçu d'une fiche au survol d'un nom reconnu (fonction en test, #20).
+  // Il apparaît après un court arrêt de la souris, jamais pendant la frappe.
+  const previewOn = useFlag('apercu-fiches')
+  const [hovered, setHovered] = useState<{ entryId: string; x: number; y: number } | null>(null)
+  const previewTimer = useRef(0)
+  const hoverName = (pos: number | null, x: number, y: number) => {
+    window.clearTimeout(previewTimer.current)
+    const m = pos === null ? undefined : nameMatches.find((n) => pos >= n.start && pos < n.end)
+    if (!m) return setHovered(null)
+    if (hovered?.entryId === m.entryId) return
+    previewTimer.current = window.setTimeout(() => setHovered({ entryId: m.entryId, x, y }), 350)
+  }
+  const previewEntry = hovered ? api.universe.entries.find((e) => e.id === hovered.entryId) : undefined
 
   const openEntryInDrawer = (id: string) => {
     setDrawerEntry(id)
@@ -562,6 +578,8 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
               onTyping={() => {
                 enterZen()
                 setPanel(null)
+                window.clearTimeout(previewTimer.current)
+                setHovered(null) // l'aperçu ne gêne jamais la frappe
               }}
               extraRanges={extraRanges}
               selectRequest={selectRequest?.chapterId === api.chapter.id ? selectRequest : null}
@@ -585,11 +603,13 @@ export default function App({ user, boot, onUserChange, onLoggedOut }: AppProps)
                 selection.current = { start, end }
                 setHasSelection(end > start)
               }}
+              onHover={previewOn ? hoverName : undefined}
               onCtrlClick={(pos) => {
                 const m = nameMatches.find((x) => pos >= x.start && pos <= x.end)
                 if (m) openEntryInDrawer(m.entryId)
               }}
             >
+              {previewEntry && hovered && <EntryPreview entry={previewEntry} x={hovered.x} y={hovered.y} />}
               <MarginNotes placed={placedNotes} sheetRef={sheetRef} content={api.chapter.content} activeId={activeNote} onPick={pickNote} />
             </Editor>
             {side === 'notes' && (

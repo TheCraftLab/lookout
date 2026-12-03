@@ -32,12 +32,15 @@ type Props = {
   creatable?: { type: string; label: string; color: string }[]
   onCreateEntry?: (type: string, name: string) => void
   readOnly?: boolean // chapitre partagé en lecture, ou verrouillé par quelqu'un d'autre
+  // La souris survole le texte : position dans le texte sous le pointeur
+  // (null quand elle sort), avec les coordonnées du pointeur à l'écran.
+  onHover?: (pos: number | null, x: number, y: number) => void
 }
 
 // Une fiche proposée après « @ ». « create » : la ligne « + Créer … ».
 export type Mention = { id: string; name: string; hint: string; color: string; search: string; create?: string }
 
-export function Editor({ content, focus, typewriter, onChange, onTyping, extraRanges, noDim, onCtrlClick, onSelectionChange, selectRequest, sheetRef, children, header, mentions, creatable, onCreateEntry, readOnly }: Props) {
+export function Editor({ content, focus, typewriter, onChange, onTyping, extraRanges, noDim, onCtrlClick, onSelectionChange, selectRequest, sheetRef, children, header, mentions, creatable, onCreateEntry, readOnly, onHover }: Props) {
   const [caret, setCaret] = useState(content.length)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const caretRef = useRef<HTMLSpanElement>(null)
@@ -109,6 +112,17 @@ export function Editor({ content, focus, typewriter, onChange, onTyping, extraRa
     }
   }, [nodes, typewriter])
 
+  // Survol : le textarea (au-dessus) reçoit la souris, mais c'est le miroir
+  // (en dessous) qui sait où sont les mots. On rend le miroir « touchable »
+  // le temps d'une mesure, on demande au navigateur quelle lettre est sous le
+  // pointeur, puis on remet tout comme avant. Une mesure par image au plus.
+  const hoverFrame = useRef(0)
+  const hoverAt = (x: number, y: number) => {
+    if (!onHover) return
+    cancelAnimationFrame(hoverFrame.current)
+    hoverFrame.current = requestAnimationFrame(() => onHover(positionAt(scrollerRef.current, inputRef.current, x, y), x, y))
+  }
+
   const syncCaret = () => {
     const el = inputRef.current
     if (!el) return
@@ -144,6 +158,15 @@ export function Editor({ content, focus, typewriter, onChange, onTyping, extraRa
           }}
           onSelect={syncCaret}
           onKeyUp={syncCaret}
+          onMouseMove={onHover ? (e) => hoverAt(e.clientX, e.clientY) : undefined}
+          onMouseLeave={
+            onHover
+              ? (e) => {
+                  cancelAnimationFrame(hoverFrame.current)
+                  onHover(null, e.clientX, e.clientY)
+                }
+              : undefined
+          }
           onClick={(e) => {
             syncCaret()
             if ((e.ctrlKey || e.metaKey) && onCtrlClick) onCtrlClick(e.currentTarget.selectionStart)
@@ -211,6 +234,35 @@ function MentionList({ caretRef, choices, pick, onPick }: { caretRef: React.RefO
 }
 
 // Construit le texte mis en forme du miroir.
+// La position dans le texte sous le point (x, y) de l'écran, ou null.
+// Chaque morceau du miroir porte sa position de départ (data-a).
+function positionAt(scroller: HTMLElement | null, input: HTMLTextAreaElement | null, x: number, y: number): number | null {
+  const mirror = scroller?.querySelector<HTMLElement>('.mirror')
+  if (!mirror || !input) return null
+  mirror.style.pointerEvents = 'auto'
+  input.style.pointerEvents = 'none'
+  let node: Node | null = null
+  let offset = 0
+  try {
+    const d = document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null }
+    if (d.caretPositionFromPoint) {
+      const p = d.caretPositionFromPoint(x, y)
+      node = p?.offsetNode ?? null
+      offset = p?.offset ?? 0
+    } else {
+      const r = document.caretRangeFromPoint?.(x, y)
+      node = r?.startContainer ?? null
+      offset = r?.startOffset ?? 0
+    }
+  } finally {
+    mirror.style.pointerEvents = ''
+    input.style.pointerEvents = ''
+  }
+  const span = node?.parentElement?.closest<HTMLElement>('[data-a]')
+  if (!span || node?.nodeType !== Node.TEXT_NODE || !mirror.contains(span)) return null
+  return Number(span.dataset.a) + offset
+}
+
 function renderMirror(
   text: string,
   caret: number,
@@ -244,7 +296,7 @@ function renderMirror(
     // Un « data-r » permet de retrouver la position d'un passage (notes en marge)
     const tagged = ranges.find((r) => r.tag && r.start === a)
     out.push(
-      <span key={a} className={classes.join(' ')} data-r={tagged?.tag}>
+      <span key={a} className={classes.join(' ')} data-r={tagged?.tag} data-a={a}>
         {text.slice(a, b)}
       </span>,
     )

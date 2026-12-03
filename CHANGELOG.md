@@ -2,6 +2,16 @@
 
 All notable changes to Lookout. / Les changements de Lookout.
 
+## Unreleased / À venir
+
+### English
+**In testing** (beta only, Settings > Features in testing)
+- Entry preview on hover: hover a name from your world in the text to see a small card with its type, picture and first fields. Ctrl+click still opens the full entry (#20).
+
+### Français
+**En test** (bêta seulement, Réglages > Fonctions en test)
+- Aperçu des fiches au survol : survole un nom de ton univers dans le texte pour voir une petite carte avec son type, son image et ses premiers champs. Ctrl+clic ouvre toujours la fiche complète (#20).
+
 ## 1.3.2
 
 ### English

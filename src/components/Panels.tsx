@@ -345,7 +345,7 @@ function TestFlags() {
   if (!testable) return null
   return (
     <>
-      <h4>{t('Fonctions en test')}</h4>
+      <h4 className="flagsHead">{t('Fonctions en test')}</h4>
       {FLAGS.length === 0 && <p className="small">{t('Aucune fonction en test pour le moment.')}</p>}
       {FLAGS.map((f) => (
         <FlagRow key={f.id} flag={f} />
