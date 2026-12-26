@@ -592,3 +592,29 @@ describe('export et sauvegardes', () => {
     assert.equal((await lea('/api/me')).status, 401)
   })
 })
+
+describe('essais en rafale et saisies très longues (1.4.1)', () => {
+  // Une adresse IP à part, pour ne pas bloquer les autres tests.
+  const login = (body) =>
+    fetch(BASE + '/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: BASE, 'X-Forwarded-For': '203.0.113.7' },
+      body: JSON.stringify(body),
+    }).then((r) => r.status)
+
+  test('les essais envoyés en même temps comptent tous', async () => {
+    const all = await Promise.all(Array.from({ length: 20 }, (_, i) => login({ login: 'personne', password: 'mauvais-' + i })))
+    assert.equal(all.filter((s) => s === 401).length, 5)
+    assert.equal(all.filter((s) => s === 429).length, 15)
+  })
+  test('une adresse e-mail très longue est refusée tout de suite', async () => {
+    const start = Date.now()
+    const r = await admin('/api/me', { method: 'PATCH', body: { email: '!@' + '!.'.repeat(100_000) + '@' } })
+    assert.equal(r.data.error, 'bad_email')
+    assert.ok(Date.now() - start < 2000)
+  })
+  test('les adresses courantes passent toujours', async () => {
+    for (const email of ['a.b+c@mail.exemple.co.uk', 'x@y.fr', '']) assert.equal((await admin('/api/me', { method: 'PATCH', body: { email } })).status, 200)
+    for (const email of ['a@b', 'a b@c.fr', 'a@b@c.fr', 'a@.fr', 'a@b.']) assert.equal((await admin('/api/me', { method: 'PATCH', body: { email } })).status, 400)
+  })
+})

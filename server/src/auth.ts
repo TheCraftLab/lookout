@@ -1,6 +1,6 @@
 // Mots de passe, sessions et protection contre les essais en série.
 
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto'
 import type { NextFunction, Request, Response } from 'express'
 import { getDb, publicUser, userById, type User } from './db.js'
 import { DEMO, demoUser } from './demo.js'
@@ -33,8 +33,7 @@ export const MIN_PASSWORD = 10
 // Un mot de passe provisoire lisible : 3 groupes de 4 lettres et chiffres.
 export function tempPassword(): string {
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789' // sans l, 1, o, 0 qu'on confond
-  const bytes = randomBytes(12)
-  const s = [...bytes].map((b) => chars[b % chars.length]).join('')
+  const s = Array.from({ length: 12 }, () => chars[randomInt(chars.length)]).join('')
   return `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8, 12)}`
 }
 
