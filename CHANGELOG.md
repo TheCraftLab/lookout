@@ -2,6 +2,22 @@
 
 All notable changes to Lookout. / Les changements de Lookout.
 
+## 1.4.1
+
+### English
+**Security and robustness.** Nothing changes in daily use.
+- Failed logins sent at the same moment are now all counted by the "5 tries" limit.
+- Very long or unusual input in the profile and in texts is handled right away.
+- Temporary passwords are drawn evenly, and server log lines are cleaner.
+- Dependencies updated (email sending, Word import and export, fonts, build tools).
+
+### Français
+**Sécurité et robustesse.** Rien ne change au quotidien.
+- Les connexions ratées envoyées au même moment comptent toutes dans la limite de 5 essais.
+- Les saisies très longues ou inhabituelles, dans le profil et dans les textes, sont traitées tout de suite.
+- Les mots de passe provisoires sont tirés de façon parfaitement égale, et les lignes de log du serveur sont plus propres.
+- Dépendances mises à jour (envoi d'e-mails, import et export Word, polices, outils de construction).
+
 ## 1.4.0
 
 ### English

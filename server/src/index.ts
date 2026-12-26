@@ -195,13 +195,13 @@ app.post('/api/login', async (req, res) => {
     res.status(429).json({ error: 'too_many_tries', retryInMinutes: Math.ceil(wait / 60000) })
     return
   }
+  // L'essai est compté avant de vérifier le mot de passe (plus bas, une
+  // connexion réussie l'efface) : les essais envoyés ensemble comptent tous.
+  recordFailure(keys)
   const user = userByLogin(login)
   // Même temps de réponse que le compte existe ou non.
   const ok = user ? await checkPassword(password, user.pass_hash) : (await hashPassword(password), false)
-  if (!user || !ok) {
-    recordFailure(keys)
-    return bad(res, 'bad_credentials', 401)
-  }
+  if (!user || !ok) return bad(res, 'bad_credentials', 401)
   clearFailures(keys)
   createSession(res, req, user.id, req.body?.remember !== false)
   res.json({ user: publicUser(user) })
@@ -357,7 +357,7 @@ app.put('/api/library', requireUser, (req, res) => {
 
 type LibChapter = { id: string; content: string; updatedAt: number }
 type LibShape = { projects?: { id: string; chapters?: LibChapter[] }[] }
-const countWords = (s: string) => (s.replace(/<[^>]*>/g, ' ').match(/\S+/g) ?? []).length
+const countWords = (s: string) => (s.replace(/<[^<>]*>/g, ' ').match(/\S+/g) ?? []).length
 
 // Les chapitres verrouillés par un collaborateur dont l'envoi change le texte.
 function lockedChanges(ownerId: number, stored: unknown, incoming: unknown): (LibChapter & { projectId: string })[] {
@@ -590,12 +590,15 @@ app.post('/api/admin/restore-upload', requireAdmin, express.raw({ type: () => tr
 // Une route d'API inconnue répond en JSON, pas avec la page de l'appli.
 app.use('/api', (_req, res) => bad(res, 'not_found', 404))
 
+// Une seule ligne par message dans les logs, quoi que contienne la requête.
+const oneLine = (s: string) => s.replace(/\n|\r/g, '')
+
 // Une erreur imprévue (ou un envoi trop gros, ou du JSON illisible) répond
 // aussi en JSON, sans détail technique. Le détail reste dans les logs.
 app.use((err: Error & { status?: number; type?: string }, req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) return next(err)
   const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 500
-  if (status === 500) console.error(`Erreur sur ${req.method} ${req.path} :`, err.message)
+  if (status === 500) console.error('Erreur sur %s %s : %s', req.method, oneLine(req.path), oneLine(String(err.message)))
   const error = err.type === 'entity.too.large' ? 'too_large' : status === 500 ? 'server_error' : 'bad_request'
   res.status(status).json({ error })
 })

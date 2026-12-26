@@ -15,7 +15,8 @@ import { MIN_PASSWORD, destroyUserSessions, hashPassword, isBlocked, recordFailu
 
 const HOUR = 60 * 60 * 1000
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
-export const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length <= 200
+// La longueur d'abord, et une seule façon de découper le domaine : la réponse est immédiate.
+export const validEmail = (s: string) => s.length <= 200 && /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(s)
 
 // ---------- Réglages d'envoi d'e-mails ----------
 
